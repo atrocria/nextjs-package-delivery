@@ -26,10 +26,78 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
    Copy-Item .env.example .env.local
    ```
 
-3. In the Supabase SQL Editor, run [`supabase/schema.sql`](./supabase/schema.sql). It creates the `shipping_drafts` table, enables row-level security, and restricts draft access to the signed-in owner.
-4. Restart the Next.js development server after editing `.env.local`.
+3. Restart the Next.js development server after editing `.env.local`.
 
-The shipping flow keeps an unauthenticated What & where form in session storage while redirecting to sign-in. After sign-in, continue the flow to save it to `shipping_drafts`. Delivery choices are saved as a draft; this setup does not collect payment or create a parcel.
+Email/password registration and login use Supabase Auth. Passwords are handled and securely hashed by Supabase Auth; the application does not store passwords in its own tables. Each new registration becomes an active `CUSTOMER` profile and receives a matching `customers` record through a database trigger.
+
+`models/account.ts` defines the customer and profile records, plus the transient login and registration inputs. Credentials are sent to Supabase Auth, not stored in `customers` or `profiles`.
+
+## Signed-out example data
+
+When Supabase is configured but there is no session, the dashboard and example parcel records show labeled, read-only example data. Edit `utils/demo-parcels.ts` to change it, or set `demoParcelsEnabled` to `false` to restore the sign-in redirects. Example records are not saved to Supabase. Registration and updates still require authentication; connection and other authentication errors are shown rather than replaced with examples.
+
+The connected project also contains four separate school-demo parcels for the recently created customer account. These are real database rows, marked `[SCHOOL DEMO]` in their descriptions and tracking-history remarks. They can be edited in the Supabase table editor. To remove just these examples, run the following in the SQL editor (the transaction rolls back if another record, such as a delivery assignment, still references a parcel):
+
+```sql
+begin;
+delete from public.tracking_history
+where parcel_id in (
+  select parcel_id from public.parcels
+  where customer_id = '5197abc2-81fd-4d9f-bc6b-ebffd17f1266'
+    and description like '[SCHOOL DEMO]%'
+);
+delete from public.parcels
+where customer_id = '5197abc2-81fd-4d9f-bc6b-ebffd17f1266'
+  and description like '[SCHOOL DEMO]%';
+commit;
+```
+
+Signed-in users can open their profile menu in the navigation. Settings currently displays account details read-only; logging out uses Supabase Auth.
+
+## Three-tier architecture
+
+The request path is **React UI → Next.js server functions → server-only data access → Supabase**:
+
+- **Presentation:** `app/` and `components/` contain pages, form state, and styling. Pages call server functions instead of querying Supabase directly.
+- **Application:** `server/actions/` validates requests, checks the authenticated user and role, and coordinates operations. These server functions can be called directly over the network, so they check authorization independently of the UI.
+- **Data:** `server/data/` contains database and Auth calls, using the current user's Supabase session. Postgres tables, database functions, and row-level security remain the final authority; no service-role key is used.
+
+`models/database.ts` is a typed snapshot of the connected public tables and functions; `models/parcel.ts` defines the parcel data used by the UI and `models/shipping.ts` describes legacy drafts. The snapshot was checked against Supabase-generated types, but TypeScript cannot check a running database for schema changes. After changing the database, regenerate types using the Supabase tooling, review and update the snapshot and validations, then run `node --experimental-strip-types --test tests/model-validation.test.mjs` (Node.js 22.6+) and `npx tsc --noEmit`. Server-side validation rejects malformed inputs, but database constraints, policies, and errors are still necessary.
+
+The local `supabase/schema.sql` does not currently match the connected database and should not be treated as its authoritative schema. In particular, the connected project currently has no `shipping_drafts` table. The legacy shipping data-access code describes the older local contract; saving a draft will report the database error until an appropriate table is set up.
+
+## Parcel workflow and roles
+
+The connected Supabase project owns the parcel workflow. Its existing table columns are not changed. Instead, the backend uses database functions, a trigger, RLS policies, and indexes:
+
+- `register_parcel` stores the recipient, addresses, optional description, and weight. The `parcels_generate_tracking_number` trigger creates the unique `PLP-YYYYMMDD-########` tracking number inside Supabase and adds the first tracking-history row.
+- `assign_user_role` promotes a registered customer to `ADMIN` or `DELIVERY`; a courier promotion requires a staff number.
+- `assign_parcel_delivery` lets an administrator assign a parcel to an active courier.
+- `record_delivery_status` allows only that assigned courier to advance the approved delivery states and records each update in `tracking_history`.
+
+Role differences in the dashboard are deliberately basic:
+
+- Customers can register and view their own parcels.
+- Administrators can view all operational parcels, promote registered accounts, and assign couriers.
+- Courier personnel can view only assigned deliveries and add the next tracking update.
+
+To establish the first administrator, register the intended account normally, then run this once in the Supabase SQL Editor with that account's UUID:
+
+```sql
+update public.profiles
+set role = 'ADMIN'
+where user_id = '<administrator-user-uuid>';
+
+insert into public.admins (user_id, full_name)
+select user_id, coalesce(full_name, 'Administrator')
+from public.profiles
+where user_id = '<administrator-user-uuid>'
+on conflict (user_id) do nothing;
+```
+
+After that, use the administrator dashboard to promote courier personnel and assign parcels. This avoids creating or exposing passwords outside Supabase Auth.
+
+The older `/shipping` wizard is designed to save drafts to `shipping_drafts`; it is not the parcel registration flow and does not create parcel records.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

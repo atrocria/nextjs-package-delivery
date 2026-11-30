@@ -15,8 +15,10 @@ import {
   Truck,
 } from "lucide-react";
 import HeroParcel, { FloatingParcelField } from "@/components/HeroParcel";
+import AccountControls from "@/components/AccountControls";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import gsap from "gsap";
@@ -227,6 +229,7 @@ function ParcelIllustration({
 }
 
 export default function Home() {
+  const router = useRouter();
   const dropPanelRef = useRef<HTMLElement>(null);
   const dropParcelRef = useRef<HTMLDivElement>(null);
   const dropElapsedRef = useRef(0);
@@ -241,7 +244,6 @@ export default function Home() {
   const floatingParcelAnchor3 = useRef<HTMLDivElement>(null);
   const floatingParcelAnchor4 = useRef<HTMLDivElement>(null);
   const [tracking, setTracking] = useState("");
-  const [trackingResult, setTrackingResult] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropAnimationComplete, setDropAnimationComplete] = useState(false);
   const dropAnimationCompleteRef = useRef(false);
@@ -470,7 +472,10 @@ export default function Home() {
 
   function handleTracking(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (tracking.trim()) setTrackingResult(true);
+    const trackingNumber = tracking.trim().toUpperCase();
+    if (trackingNumber) {
+      router.push(`/parcels/${encodeURIComponent(trackingNumber)}`);
+    }
   }
 
   function moveFloatingParcel(anchor: HTMLDivElement, deltaX: number, deltaY: number) {
@@ -564,14 +569,7 @@ export default function Home() {
           </a>
         </div>
 
-        <div className="nav-actions">
-          <a href="/login" className="nav-cta nav-sign-in">
-            Sign in
-          </a>
-          <a href="/register" className="nav-cta nav-get-started">
-            Get started <ArrowUpRight size={17} />
-          </a>
-        </div>
+        <AccountControls variant="home" />
 
         <button
           className="mobile-menu [display:none]"
@@ -1096,10 +1094,7 @@ export default function Home() {
             <MapPin size={20} />
             <input
               value={tracking}
-              onChange={(e) => {
-                setTracking(e.target.value);
-                setTrackingResult(false);
-              }}
+              onChange={(e) => setTracking(e.target.value)}
               placeholder="Enter your tracking number"
               aria-label="Tracking number"
               required
@@ -1109,13 +1104,6 @@ export default function Home() {
             </button>
           </form>
 
-          {trackingResult && (
-            <div className="tracking-result [display:flex] [align-items:center] [justify-content:center] [gap:8px] [margin-top:18px] [font-size:12px] [color:#bde5b3]">
-              <CheckCircle2 size={19} />
-              Prototype only: tracking lookup for {tracking} will be connected
-              to your backend.
-            </div>
-          )}
         </div>
       </section>
 

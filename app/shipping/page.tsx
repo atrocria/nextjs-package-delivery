@@ -4,35 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, MapPin, Minus, Package, Plus } from "lucide-react";
-import { createClient } from "@/utils/supabase/client";
-import { hasSupabaseConfig } from "@/utils/supabase/config";
-
-type MapLocation = {
-  latitude: number;
-  longitude: number;
-};
-
-type ShippingDetails = {
-  description: string;
-  weight: string;
-  recipientName: string;
-  recipientPhone: string;
-  pickupAddress: string;
-  deliveryAddress: string;
-  deliveryDate: string;
-  deliveryTime: string;
-  paymentMethod: string;
-  mapPins: {
-    from: MapLocation | null;
-    to: MapLocation | null;
-  };
-};
-
-type SavedDraft = {
-  id: string;
-  currentStep: number;
-  details: ShippingDetails;
-};
+import { parseSavedDraft, type MapLocation, type SavedDraft, type ShippingDetails } from "@/models/shipping";
+import { loadShippingDraft, saveShipping, updateShipping } from "@/server/actions/shipping";
+import AccountControls from "@/components/AccountControls";
 
 const STORAGE_KEY = "plop-shipping-draft";
 const steps = ["What & where", "When", "Checks & pay"];
@@ -501,41 +475,19 @@ export default function DeliveryPage() {
       try {
         const storedDraft = sessionStorage.getItem(STORAGE_KEY);
         if (storedDraft) {
-          const parsed = JSON.parse(storedDraft) as SavedDraft;
-          if (parsed.details && typeof parsed.currentStep === "number") {
-            if (active) {
-              setDetails({ ...initialDetails, ...parsed.details });
-              setDraftId(parsed.id || "");
-              setCurrentStep(Math.min(Math.max(parsed.currentStep, 0), 2));
-            }
+          const parsed = parseSavedDraft(JSON.parse(storedDraft));
+          if (active) {
+            setDetails(parsed.details);
+            setDraftId(parsed.id);
+            setCurrentStep(Math.min(parsed.currentStep, 2));
           }
-        } else if (hasSupabaseConfig()) {
-          const supabase = createClient();
-          const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-          if (sessionError) throw sessionError;
-
-          if (sessionData.session) {
-            const { data: userData, error: userError } = await supabase.auth.getUser();
-            if (userError) throw userError;
-            if (!userData.user) {
-              if (active) setIsReady(true);
-              return;
-            }
-            const { data, error } = await supabase
-              .from("shipping_drafts")
-              .select("id, draft_data, current_step")
-              .eq("user_id", userData.user.id)
-              .lt("current_step", 3)
-              .order("updated_at", { ascending: false })
-              .limit(1)
-              .maybeSingle();
-
-            if (error) throw error;
-            if (data && active) {
-              setDetails({ ...initialDetails, ...(data.draft_data as ShippingDetails) });
-              setDraftId(data.id);
-              setCurrentStep(Math.min(Math.max(data.current_step, 0), 2));
-            }
+        } else {
+          const result = await loadShippingDraft();
+          if (!result.ok) throw new Error(result.error);
+          if (result.data && active) {
+            setDetails(result.data.details);
+            setDraftId(result.data.id);
+            setCurrentStep(Math.min(Math.max(result.data.currentStep, 0), 2));
           }
         }
       } catch (error) {
@@ -603,11 +555,10 @@ export default function DeliveryPage() {
     setIsSaving(true);
 
     try {
-      const supabase = createClient();
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-
-      if (!sessionData.session) {
+      const id = draftId || crypto.randomUUID();
+      const nextStep = currentStep + 1;
+      const result = await saveShipping(id, nextStep, details);
+      if (!result.ok && result.code === "AUTH_REQUIRED") {
         sessionStorage.setItem(
           STORAGE_KEY,
           JSON.stringify({ id: draftId, currentStep, details } satisfies SavedDraft),
@@ -615,27 +566,7 @@ export default function DeliveryPage() {
         router.push("/login?next=%2Fshipping");
         return;
       }
-
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      if (!authData.user) {
-        router.push("/login?next=%2Fshipping");
-        return;
-      }
-
-      const id = draftId || crypto.randomUUID();
-      const nextStep = currentStep + 1;
-      const { error } = await supabase.from("shipping_drafts").upsert(
-        {
-          id,
-          user_id: authData.user.id,
-          current_step: nextStep,
-          draft_data: details,
-        },
-        { onConflict: "id" },
-      );
-
-      if (error) throw error;
+      if (!result.ok) throw new Error(result.error);
       setDraftId(id);
       setCurrentStep(nextStep);
     } catch (error) {
@@ -651,10 +582,8 @@ export default function DeliveryPage() {
     setErrorMessage("");
     setIsSaving(true);
     try {
-      const supabase = createClient();
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      if (!sessionData.session) {
+      const result = await saveShipping(draftId || crypto.randomUUID(), 3, details);
+      if (!result.ok && result.code === "AUTH_REQUIRED") {
         sessionStorage.setItem(
           STORAGE_KEY,
           JSON.stringify({ id: draftId, currentStep, details } satisfies SavedDraft),
@@ -662,24 +591,7 @@ export default function DeliveryPage() {
         router.push("/login?next=%2Fshipping");
         return;
       }
-
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      if (!authData.user) {
-        router.push("/login?next=%2Fshipping");
-        return;
-      }
-
-      const { error } = await supabase.from("shipping_drafts").upsert(
-        {
-          id: draftId || crypto.randomUUID(),
-          user_id: authData.user.id,
-          current_step: 3,
-          draft_data: details,
-        },
-        { onConflict: "id" },
-      );
-      if (error) throw error;
+      if (!result.ok) throw new Error(result.error);
       sessionStorage.removeItem(STORAGE_KEY);
       router.push("/dashboard");
     } catch (error) {
@@ -697,20 +609,10 @@ export default function DeliveryPage() {
     setIsSaving(true);
 
     try {
-      const supabase = createClient();
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
       const previousStep = currentStep - 1;
-
-      if (sessionData.session && draftId) {
-        const { data: authData, error: authError } = await supabase.auth.getUser();
-        if (authError) throw authError;
-        if (!authData.user) throw new Error("Please sign in again to update your saved shipment.");
-        const { error } = await supabase
-          .from("shipping_drafts")
-          .update({ current_step: previousStep, draft_data: details })
-          .eq("id", draftId);
-        if (error) throw error;
+      if (draftId) {
+        const result = await updateShipping(draftId, previousStep, details);
+        if (!result.ok && result.code !== "AUTH_REQUIRED") throw new Error(result.error);
       }
       setCurrentStep(previousStep);
     } catch (error) {
@@ -1046,9 +948,7 @@ export default function DeliveryPage() {
               ))}
             </nav>
 
-            <Link href="/login?next=%2Fshipping" className="shipping-glass-pill shipping-signin">
-              Sign in
-            </Link>
+            <AccountControls variant="shipping" />
           </header>
 
           <section className="shipping-card">

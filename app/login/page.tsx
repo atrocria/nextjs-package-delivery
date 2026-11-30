@@ -5,7 +5,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Package } from "lucide-react";
 
-import { createClient } from "@/utils/supabase/client";
+import { signIn } from "@/server/actions/auth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,36 +19,26 @@ export default function LoginPage() {
     setErrorMessage("");
     setIsSubmitting(true);
 
-    let error;
     try {
-      const supabase = createClient();
-      const result = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      error = result.error;
-    } catch (caughtError) {
-      error =
-        caughtError instanceof Error
-          ? caughtError
-          : new Error("Unable to connect to Supabase.");
+      const result = await signIn({ email, password });
+      if (!result.ok) {
+        setErrorMessage(result.error);
+        return;
+      }
+      const requestedPath = new URLSearchParams(window.location.search).get("next");
+      const nextPath =
+        requestedPath?.startsWith("/") &&
+        !requestedPath.startsWith("//") &&
+        !requestedPath.includes("\\")
+          ? requestedPath
+          : "/dashboard";
+      router.push(nextPath);
+      router.refresh();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Unable to sign in.");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setIsSubmitting(false);
-
-    if (error) {
-      setErrorMessage(error.message);
-      return;
-    }
-
-    const requestedPath = new URLSearchParams(window.location.search).get("next");
-    const nextPath =
-      requestedPath?.startsWith("/") &&
-      !requestedPath.startsWith("//") &&
-      !requestedPath.includes("\\")
-        ? requestedPath
-        : "/dashboard";
-    router.push(nextPath);
   }
 
   return (

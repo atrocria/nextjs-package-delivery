@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import AccountControls from "@/components/AccountControls";
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -11,7 +12,7 @@ export default function Navbar() {
   const activeTab =
     pathname === "/dashboard"
       ? 0
-      : pathname === "/shipping"
+      : pathname === "/shipping" || pathname === "/parcels/new"
         ? 1
         : pathname === "/"
           ? 2
@@ -143,26 +144,7 @@ export default function Navbar() {
           </Link>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Link
-            className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 sm:px-4"
-            href="/login"
-            onClick={cancelTabNavigation}
-          >
-            Sign in
-          </Link>
-          <Link
-            className={`rounded-xl px-3 py-2 text-sm font-semibold transition sm:px-4 ${
-              isDashboard
-                ? "bg-slate-950 text-white hover:bg-[#353128]"
-                : "bg-blue-600 text-white hover:bg-blue-700"
-            }`}
-            href="/register"
-            onClick={cancelTabNavigation}
-          >
-            Register
-          </Link>
-        </div>
+        <AccountControls isDashboard={isDashboard} onNavigate={cancelTabNavigation} />
       </nav>
     </header>
   );

@@ -4,17 +4,10 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { ArrowRight, Package } from "lucide-react";
 
-import { createClient } from "@/utils/supabase/client";
+import { signUp } from "@/server/actions/auth";
+import type { CustomerRegistration } from "@/models/account";
 
-type RegistrationForm = {
-  fullName: string;
-  email: string;
-  password: string;
-  phone: string;
-  address: string;
-};
-
-const initialForm: RegistrationForm = {
+const initialForm: CustomerRegistration = {
   fullName: "",
   email: "",
   password: "",
@@ -23,12 +16,12 @@ const initialForm: RegistrationForm = {
 };
 
 export default function RegisterPage() {
-  const [form, setForm] = useState<RegistrationForm>(initialForm);
+  const [form, setForm] = useState<CustomerRegistration>(initialForm);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function updateField(field: keyof RegistrationForm, value: string) {
+  function updateField(field: keyof CustomerRegistration, value: string) {
     setForm((currentForm) => ({ ...currentForm, [field]: value }));
   }
 
@@ -44,39 +37,21 @@ export default function RegisterPage() {
 
     setIsSubmitting(true);
 
-    let error;
     try {
-      const supabase = createClient();
-      const result = await supabase.auth.signUp({
-        email: form.email.trim(),
-        password: form.password,
-        options: {
-          data: {
-            full_name: form.fullName.trim(),
-            phone: form.phone.trim(),
-            address: form.address.trim(),
-          },
-        },
-      });
-      error = result.error;
-    } catch (caughtError) {
-      error =
-        caughtError instanceof Error
-          ? caughtError
-          : new Error("Unable to connect to Supabase.");
+      const result = await signUp(form);
+      if (!result.ok) {
+        setErrorMessage(result.error);
+        return;
+      }
+      setSuccessMessage(
+        "Your account has been created. Check your email for the confirmation link before signing in."
+      );
+      setForm(initialForm);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Unable to create your account.");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setIsSubmitting(false);
-
-    if (error) {
-      setErrorMessage(error.message);
-      return;
-    }
-
-    setSuccessMessage(
-      "Your account has been created. Check your email for the confirmation link before signing in."
-    );
-    setForm(initialForm);
   }
 
   return (
