@@ -114,6 +114,23 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+This app accesses Supabase with its project URL and publishable key. It does not need a database password, service-role key, or secret key.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. In Supabase, open the project and copy the **Project URL** and **Publishable key** from the **Connect** panel or **Project Settings → API**.
+2. In Vercel, open the project and go to **Settings → Environment Variables**. Add:
+
+   ```dotenv
+   NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+   ```
+
+   Enable both variables for Production and Preview. Enable Development too if you use Vercel CLI or `vercel env pull`. Do not add a Supabase secret or service-role key: any variable prefixed with `NEXT_PUBLIC_` is included in the browser bundle.
+3. Redeploy the Vercel project after adding the variables. `NEXT_PUBLIC_` values are inlined during `next build`, so an existing deployment will not pick them up until it is rebuilt.
+4. In Supabase, open **Authentication → URL Configuration**:
+   - Set **Site URL** to the production Vercel URL, such as `https://your-project.vercel.app`.
+   - Add `http://localhost:3000/**` for local development.
+   - Add `https://your-project.vercel.app/**` for production.
+   - If previews need auth, add the Vercel preview pattern for the account or team, such as `https://*-your-team.vercel.app/**`.
+5. Confirm the required tables and database functions exist in the Supabase project, the relevant roles have API access, and Row Level Security policies permit the authenticated user to access only their intended rows.
+
+After deployment, the red `Supabase is not configured` banner should disappear. Visit `/verify` to check the connection and sign up/sign in to test Auth and protected data access.
