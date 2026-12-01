@@ -30,10 +30,9 @@ body {
 }
 
 .dashboard-background {
-  background-color: #e5e7e8;
+  background-color: #fff9ef;
   background-image:
-    radial-gradient(ellipse at 18% 0%, rgba(255, 255, 255, 0.88) 0%, transparent 58%),
-    linear-gradient(135deg, #eef0f1 0%, #ffffff 52%, #e9ebec 100%);
+    radial-gradient(ellipse at 85% 0%, rgba(255, 145, 77, 0.12), transparent 50%);
 }
 
 @media (min-width: 769px) {

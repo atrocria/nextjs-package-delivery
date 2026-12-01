@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseParcelWeight, requiredText, optionalText } from "../models/validation.ts";
-import { parseSavedDraft, parseShippingDetails } from "../models/shipping.ts";
+import { parseSavedDraft, parseShippingDetails, validateShippingPreferences } from "../models/shipping.ts";
 
 test("parcel values respect database bounds", () => {
   assert.equal(parseParcelWeight("0.01"), 0.01);
@@ -13,6 +13,14 @@ test("parcel values respect database bounds", () => {
   assert.throws(() => requiredText("Example!", "Recipient", 7));
   assert.equal(optionalText("  ", "Description", 255), undefined);
   assert.throws(() => optionalText("x".repeat(256), "Description", 255));
+});
+
+test("shipment preferences require a real date and supported choices", () => {
+  const preferences = { deliveryDate: "2026-12-01", deliveryTime: "9am-12pm", paymentMethod: "cash" };
+  assert.doesNotThrow(() => validateShippingPreferences(preferences));
+  assert.throws(() => validateShippingPreferences({ ...preferences, deliveryDate: "2026-02-30" }));
+  assert.throws(() => validateShippingPreferences({ ...preferences, deliveryTime: "overnight" }));
+  assert.throws(() => validateShippingPreferences({ ...preferences, paymentMethod: "other" }));
 });
 
 test("shipment data is checked at the server boundary", () => {

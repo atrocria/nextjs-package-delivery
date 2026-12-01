@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
+import { ArrowUpRight, ChevronDown, LayoutDashboard, LogOut, Settings, UserRound } from "lucide-react";
 
 import type { CurrentAccount } from "@/models/account";
 import { loadCurrentAccount, signOut } from "@/server/actions/auth";
@@ -106,6 +106,16 @@ export default function AccountControls({ variant = "default", isDashboard = fal
 
   return (
     <div ref={containerRef} className={`relative z-50 ${variant === "shipping" ? "justify-self-end" : ""} ${variant === "home" ? "nav-actions" : ""}`}>
+      {variant === "home" && (
+        <Link
+          href="/dashboard"
+          aria-label="Dashboard"
+          className="nav-dashboard inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1c1c19] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#353128]"
+        >
+          <LayoutDashboard size={18} aria-hidden="true" />
+          <span className="hidden sm:inline">Dashboard</span>
+        </Link>
+      )}
       <button
         ref={buttonRef}
         type="button"
@@ -113,11 +123,12 @@ export default function AccountControls({ variant = "default", isDashboard = fal
         aria-expanded={open}
         aria-controls="profile-menu"
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#d9dddf] bg-white px-3 text-sm font-semibold text-[#292923] shadow-sm transition hover:bg-[#f6f8f8]"
+        className={variant !== "shipping"
+          ? "inline-flex size-11 items-center justify-center rounded-full border border-[#d9dddf] bg-white text-[#292923] shadow-sm transition hover:bg-[#f6f8f8]"
+          : "inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#d9dddf] bg-white px-3 text-sm font-semibold text-[#292923] shadow-sm transition hover:bg-[#f6f8f8]"}
       >
         <UserRound size={19} aria-hidden="true" />
-        <span className="hidden sm:inline">Profile</span>
-        <ChevronDown size={16} aria-hidden="true" />
+        {variant === "shipping" && <><span className="hidden sm:inline">Profile</span><ChevronDown size={16} aria-hidden="true" /></>}
       </button>
       {open && (
         <div id="profile-menu" className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-[#e5e5e2] bg-white p-3 text-left shadow-xl">

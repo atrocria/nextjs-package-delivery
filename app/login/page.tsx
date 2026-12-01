@@ -199,7 +199,7 @@ export default function LoginPage() {
 
       <div className="auth-page">
         <div className="auth-card">
-          <Link href="/" className="auth-logo">plop<span>.</span></Link>
+          <Link href="/?home=1" className="auth-logo">plop<span>.</span></Link>
 
           <div className="auth-icon-banner">
             <Package size={18} />

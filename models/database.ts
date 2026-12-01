@@ -52,9 +52,12 @@ export type Database = {
           weight: number | null;
           current_status: string;
           created_at: string;
+          preferred_delivery_date: string | null;
+          preferred_delivery_time: string | null;
+          payment_preference: string | null;
         };
-        Insert: { parcel_id?: never; tracking_number: string; customer_id: string; recipient_name: string; recipient_phone: string; pickup_address: string; delivery_address: string; description?: string | null; weight?: number | null; current_status?: string; created_at?: string };
-        Update: { parcel_id?: never; tracking_number?: string; customer_id?: string; recipient_name?: string; recipient_phone?: string; pickup_address?: string; delivery_address?: string; description?: string | null; weight?: number | null; current_status?: string; created_at?: string };
+        Insert: { parcel_id?: never; tracking_number: string; customer_id: string; recipient_name: string; recipient_phone: string; pickup_address: string; delivery_address: string; description?: string | null; weight?: number | null; current_status?: string; created_at?: string; preferred_delivery_date?: string | null; preferred_delivery_time?: string | null; payment_preference?: string | null };
+        Update: { parcel_id?: never; tracking_number?: string; customer_id?: string; recipient_name?: string; recipient_phone?: string; pickup_address?: string; delivery_address?: string; description?: string | null; weight?: number | null; current_status?: string; created_at?: string; preferred_delivery_date?: string | null; preferred_delivery_time?: string | null; payment_preference?: string | null };
         Relationships: [{ foreignKeyName: "parcels_customer_id_fkey"; columns: ["customer_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["user_id"] }];
       };
       tracking_history: {
@@ -77,6 +80,10 @@ export type Database = {
     Functions: {
       register_parcel: {
         Args: { p_recipient_name: string; p_recipient_phone: string; p_pickup_address: string; p_delivery_address: string; p_description?: string; p_weight?: number };
+        Returns: { parcel_id: number; tracking_number: string }[];
+      };
+      register_shipping_parcel: {
+        Args: { p_recipient_name: string; p_recipient_phone: string; p_pickup_address: string; p_delivery_address: string; p_description: string; p_weight: number; p_delivery_date: string; p_delivery_time: string; p_payment_preference: string };
         Returns: { parcel_id: number; tracking_number: string }[];
       };
       assign_user_role: {

@@ -1,5 +1,5 @@
-import ParcelRegistrationForm from "./ParcelRegistrationForm";
+import { redirect } from "next/navigation";
 
 export default function NewParcelPage() {
-  return <ParcelRegistrationForm />;
+  redirect("/shipping");
 }

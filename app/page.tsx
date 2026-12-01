@@ -1213,6 +1213,9 @@ export default function Home() {
           text-decoration: none;
           color: inherit;
         }
+        a.nav-dashboard {
+          color: white;
+        }
         button,
         input {
           font: inherit;
@@ -1300,6 +1303,13 @@ export default function Home() {
         }
         .nav-links a:hover {
           color: var(--orange);
+        }
+        @media (min-width: 1000px) {
+          .nav-links {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+          }
         }
         .nav-actions {
           display: flex;

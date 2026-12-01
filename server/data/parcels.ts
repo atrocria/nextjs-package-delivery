@@ -40,7 +40,7 @@ export async function getDashboard(client: Client, userId: string) {
 export async function getParcel(client: Client, userId: string, trackingNumber: string) {
   const role = await getRole(client, userId);
   const { data, error } = await client.from("parcels")
-    .select("parcel_id, tracking_number, customer_id, recipient_name, recipient_phone, pickup_address, delivery_address, description, weight, current_status, created_at")
+    .select("parcel_id, tracking_number, customer_id, recipient_name, recipient_phone, pickup_address, delivery_address, description, weight, current_status, created_at, preferred_delivery_date, preferred_delivery_time, payment_preference")
     .eq("tracking_number", trackingNumber.toUpperCase()).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return { role, parcel: null, events: [] };
@@ -56,6 +56,13 @@ type Functions = Database["public"]["Functions"];
 
 export async function registerParcelRecord(client: Client, args: Functions["register_parcel"]["Args"]) {
   const { data, error } = await client.rpc("register_parcel", args);
+  if (error) throw new Error(error.message);
+  if (!data?.[0]?.tracking_number) throw new Error("The parcel was saved but no tracking number was returned.");
+  return data[0].tracking_number;
+}
+
+export async function registerShippingParcelRecord(client: Client, args: Functions["register_shipping_parcel"]["Args"]) {
+  const { data, error } = await client.rpc("register_shipping_parcel", args);
   if (error) throw new Error(error.message);
   if (!data?.[0]?.tracking_number) throw new Error("The parcel was saved but no tracking number was returned.");
   return data[0].tracking_number;

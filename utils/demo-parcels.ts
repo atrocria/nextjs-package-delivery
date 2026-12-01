@@ -15,6 +15,9 @@ export const demoParcels: Parcel[] = [
     weight: 1.5,
     current_status: "IN_TRANSIT",
     created_at: "2026-11-25T09:00:00Z",
+    preferred_delivery_date: null,
+    preferred_delivery_time: null,
+    payment_preference: null,
   },
   {
     parcel_id: 2,
@@ -28,6 +31,9 @@ export const demoParcels: Parcel[] = [
     weight: 0.8,
     current_status: "DELIVERED",
     created_at: "2026-10-12T10:00:00Z",
+    preferred_delivery_date: null,
+    preferred_delivery_time: null,
+    payment_preference: null,
   },
 ];
 

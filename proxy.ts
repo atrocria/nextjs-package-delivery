@@ -10,6 +10,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Signed-in users land on the dashboard unless they explicitly ask for the home page.
+  if (pathname === "/" && !request.nextUrl.searchParams.has("home")) {
+    return await updateSession(request, "/dashboard");
+  }
+
   // Public pages
   const publicRoutes = [
     "/",

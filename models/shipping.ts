@@ -14,6 +14,20 @@ export type ShippingDetails = {
 
 export type SavedDraft = { id: string; currentStep: number; details: ShippingDetails };
 
+export function validateShippingPreferences(details: ShippingDetails) {
+  const date = details.deliveryDate;
+  const parsedDate = new Date(`${date}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
+    throw new Error("Choose a valid preferred delivery date.");
+  }
+  if (!["9am-12pm", "12pm-3pm", "3pm-6pm"].includes(details.deliveryTime)) {
+    throw new Error("Choose a valid delivery time window.");
+  }
+  if (!["card", "cash"].includes(details.paymentMethod)) {
+    throw new Error("Choose a valid payment preference.");
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

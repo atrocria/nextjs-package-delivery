@@ -155,9 +155,9 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="dashboard-background min-h-screen px-4 py-4 sm:px-7 sm:py-6">
+    <div className="dashboard-background min-h-screen px-4 py-6 sm:px-7 sm:py-8">
       <div className="mx-auto max-w-7xl">
-        <header className="mb-4 flex flex-col gap-4 px-2 sm:flex-row sm:items-end sm:justify-between">
+        <header className="mb-6 flex flex-col gap-4 px-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-bold tracking-[0.18em] text-[#555d61]">{role} WORKSPACE</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#1c1c19] sm:text-4xl">
@@ -169,7 +169,7 @@ export default function DashboardPage() {
             {role === "CUSTOMER" && !isDemo && (
               <Link
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#393127] bg-[#1c1c19] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#353128]"
-                href="/parcels/new"
+                href="/shipping"
               >
                 <Plus className="text-[#f4b77f]" size={17} aria-hidden="true" />
                 Register parcel
@@ -203,8 +203,8 @@ export default function DashboardPage() {
           </p>
         )}
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,2.05fr)_minmax(300px,0.95fr)]">
-          <div className="min-w-0 space-y-4">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-6">
             <section className="grid gap-4 sm:grid-cols-3" aria-label="Parcel metrics">
               <MetricCard
                 featured
@@ -268,79 +268,17 @@ export default function DashboardPage() {
               </div>
             </section>
 
-            <section
-              className="overflow-hidden rounded-[22px] border border-[#c6cbcd] bg-white shadow-[0_10px_28px_rgba(37,43,47,0.08)]"
-              id="shipments"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-6">
-                <div>
-                  <h2 className="text-lg font-semibold text-[#1c1c19]">
-                    {role === "DELIVERY" ? "Assigned deliveries" : "Recent parcels"}
-                  </h2>
-                  <p className="mt-1 text-sm text-[#78756f]">
-                    Open a record for its stored information and tracking history.
-                  </p>
-                </div>
-                <span className="rounded-md bg-[#edf0f1] px-3 py-2 text-xs font-semibold text-[#555d61]">
-                  {isLoading ? "Loading" : `${parcels.length} records`}
-                </span>
-              </div>
-              <div className="overflow-x-auto border-t border-[#d9dddf]">
-                <table className="w-full min-w-[650px] text-left text-sm">
-                  <thead className="bg-[#f1f3f4] text-xs font-semibold text-[#555d61]">
-                    <tr>
-                      <th className="px-5 py-3 sm:px-6">Tracking ID</th>
-                      <th className="px-5 py-3">Recipient</th>
-                      <th className="px-5 py-3">Route</th>
-                      <th className="px-5 py-3">Date</th>
-                      <th className="px-5 py-3 sm:px-6">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#e6e9ea] text-[#5f5f5b]">
-                    {parcels.map((parcel) => (
-                      <tr className="transition-colors hover:bg-[#f6f8f8]" key={parcel.parcel_id}>
-                        <td className="px-5 py-4 font-semibold text-[#1c1c19] sm:px-6">
-                          <Link
-                            className="underline decoration-[#e8874c]/50 underline-offset-4"
-                            href={`/parcels/${encodeURIComponent(parcel.tracking_number)}`}
-                          >
-                            {parcel.tracking_number}
-                          </Link>
-                        </td>
-                        <td className="px-5 py-4">{parcel.recipient_name}</td>
-                        <td className="max-w-xs truncate px-5 py-4 text-[#78756f]">
-                          {parcel.pickup_address} → {parcel.delivery_address}
-                        </td>
-                        <td className="px-5 py-4 text-[#78756f]">{formatDate(parcel.created_at)}</td>
-                        <td className="px-5 py-4 sm:px-6">
-                          <span className="rounded-md bg-[#fff1e5] px-2.5 py-1 text-xs font-semibold text-[#393832] ring-1 ring-inset ring-[#f2d1b6]">
-                            {statusLabels[parcel.current_status]}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                    {!isLoading && parcels.length === 0 && (
-                      <tr>
-                        <td className="px-5 py-8 text-center text-sm text-[#77746c]" colSpan={5}>
-                          No parcel records are available for this role.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
           </div>
 
-          <aside className="min-w-0 space-y-4">
+          <aside className="min-w-0 space-y-6">
             <section
               className="rounded-[22px] border border-[#c6cbcd] bg-white p-4 shadow-[0_10px_28px_rgba(37,43,47,0.08)] sm:p-5"
               id="tracking"
             >
-              <div className="flex items-center justify-between gap-3">
-                <div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
                   <p className="text-sm font-medium text-[#78756f]">Latest parcel</p>
-                  <h2 className="mt-1 text-xl font-semibold text-[#1c1c19]">
+                  <h2 className="mt-1 break-all text-xl font-semibold text-[#1c1c19]">
                     {latestParcel?.tracking_number ?? "No parcels yet"}
                   </h2>
                 </div>
@@ -371,6 +309,59 @@ export default function DashboardPage() {
                   {isLoading ? "Loading parcel records…" : "Parcels visible to your account will appear here."}
                 </p>
               )}
+            </section>
+
+            <section
+              className="overflow-hidden rounded-[22px] border border-[#c6cbcd] bg-white shadow-[0_10px_28px_rgba(37,43,47,0.08)]"
+              id="shipments"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-6">
+                <div>
+                  <h2 className="text-lg font-semibold text-[#1c1c19]">
+                    {role === "DELIVERY" ? "Assigned deliveries" : "Recent parcels"}
+                  </h2>
+                  <p className="mt-1 text-sm text-[#78756f]">
+                    Open a record for its stored information and tracking history.
+                  </p>
+                </div>
+                <span className="rounded-md bg-[#edf0f1] px-3 py-2 text-xs font-semibold text-[#555d61]">
+                  {isLoading ? "Loading" : `${parcels.length} records`}
+                </span>
+              </div>
+              <div
+                aria-label={role === "DELIVERY" ? "Assigned deliveries" : "Recent parcels"}
+                className="max-h-80 overflow-y-auto border-t border-[#d9dddf]"
+                role="region"
+                tabIndex={parcels.length > 3 ? 0 : undefined}
+              >
+                <ul className="divide-y divide-[#e6e9ea]">
+                  {parcels.map((parcel) => (
+                    <li className="space-y-2 px-5 py-4 text-sm sm:px-6" key={parcel.parcel_id}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Link
+                          className="break-all font-semibold text-[#1c1c19] underline decoration-[#e8874c]/50 underline-offset-4"
+                          href={`/parcels/${encodeURIComponent(parcel.tracking_number)}`}
+                        >
+                          {parcel.tracking_number}
+                        </Link>
+                        <span className="rounded-md bg-[#fff1e5] px-2 py-1 text-xs font-semibold text-[#393832] ring-1 ring-inset ring-[#f2d1b6]">
+                          {statusLabels[parcel.current_status]}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                        <span className="font-medium text-[#393832]">{parcel.recipient_name}</span>
+                        <span className="text-xs text-[#78756f]">{formatDate(parcel.created_at)}</span>
+                      </div>
+                      <p className="break-words text-[#78756f]">{parcel.pickup_address} → {parcel.delivery_address}</p>
+                    </li>
+                  ))}
+                </ul>
+                {!isLoading && parcels.length === 0 && (
+                  <p className="px-5 py-8 text-center text-sm text-[#77746c]">
+                    No parcel records are available for this role.
+                  </p>
+                )}
+              </div>
             </section>
 
             {role === "ADMIN" && (

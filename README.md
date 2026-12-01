@@ -62,13 +62,13 @@ The request path is **React UI → Next.js server functions → server-only data
 - **Application:** `server/actions/` validates requests, checks the authenticated user and role, and coordinates operations. These server functions can be called directly over the network, so they check authorization independently of the UI.
 - **Data:** `server/data/` contains database and Auth calls, using the current user's Supabase session. Postgres tables, database functions, and row-level security remain the final authority; no service-role key is used.
 
-`models/database.ts` is a typed snapshot of the connected public tables and functions; `models/parcel.ts` defines the parcel data used by the UI and `models/shipping.ts` describes legacy drafts. The snapshot was checked against Supabase-generated types, but TypeScript cannot check a running database for schema changes. After changing the database, regenerate types using the Supabase tooling, review and update the snapshot and validations, then run `node --experimental-strip-types --test tests/model-validation.test.mjs` (Node.js 22.6+) and `npx tsc --noEmit`. Server-side validation rejects malformed inputs, but database constraints, policies, and errors are still necessary.
+`models/database.ts` is a typed snapshot of the connected public tables and functions; `models/parcel.ts` defines the parcel data used by the UI and `models/shipping.ts` describes shipping drafts. The snapshot was checked against Supabase-generated types, but TypeScript cannot check a running database for schema changes. After changing the database, regenerate types using the Supabase tooling, review and update the snapshot and validations, then run `node --experimental-strip-types --test tests/model-validation.test.mjs` (Node.js 22.6+) and `npx tsc --noEmit`. Server-side validation rejects malformed inputs, but database constraints, policies, and errors are still necessary.
 
-The local `supabase/schema.sql` does not currently match the connected database and should not be treated as its authoritative schema. In particular, the connected project currently has no `shipping_drafts` table. The legacy shipping data-access code describes the older local contract; saving a draft will report the database error until an appropriate table is set up.
+The local `supabase/schema.sql` does not currently match the connected database and should not be treated as its authoritative schema. The connected project includes `shipping_drafts`; the shipping registration migration records its additional parcel preferences.
 
 ## Parcel workflow and roles
 
-The connected Supabase project owns the parcel workflow. Its existing table columns are not changed. Instead, the backend uses database functions, a trigger, RLS policies, and indexes:
+The connected Supabase project owns the parcel workflow. The backend uses database functions, a trigger, RLS policies, and indexes:
 
 - `register_parcel` stores the recipient, addresses, optional description, and weight. The `parcels_generate_tracking_number` trigger creates the unique `PLP-YYYYMMDD-########` tracking number inside Supabase and adds the first tracking-history row.
 - `assign_user_role` promotes a registered customer to `ADMIN` or `DELIVERY`; a courier promotion requires a staff number.
@@ -97,7 +97,7 @@ on conflict (user_id) do nothing;
 
 After that, use the administrator dashboard to promote courier personnel and assign parcels. This avoids creating or exposing passwords outside Supabase Auth.
 
-The older `/shipping` wizard is designed to save drafts to `shipping_drafts`; it is not the parcel registration flow and does not create parcel records.
+The Shipping wizard saves progress in `shipping_drafts` and registers a parcel on the final step. The requested delivery date, time window, and payment preference are stored with the parcel; they are preferences, and no payment is collected. The former `/parcels/new` URL redirects to Shipping.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
