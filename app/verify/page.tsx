@@ -28,9 +28,17 @@ export default async function DatabaseTest() {
     <main>
       <h1>Supabase Connected</h1>
 
-      <p>PostgreSQL database is responding.</p>
-
-      <p>Records retrieved: {result.data}</p>
+      {result.data.authenticated ? (
+        <>
+          <p>Supabase Auth and PostgreSQL are responding.</p>
+          <p>Profile records retrieved: {result.data.records}</p>
+        </>
+      ) : (
+        <>
+          <p>Supabase is configured and the Data API is responding.</p>
+          <p>Sign in to verify access to your RLS-protected profile.</p>
+        </>
+      )}
     </main>
   );
 }
