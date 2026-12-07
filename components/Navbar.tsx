@@ -69,7 +69,7 @@ export default function Navbar() {
             className={`relative z-10 rounded-xl px-4 py-2 text-center transition-colors ${
               activeTab === 2 ? "text-white" : "hover:text-slate-950"
             }`}
-            href="/?home=1#tracking"
+            href="/Tracking"
           >
             Tracking
           </Link>
