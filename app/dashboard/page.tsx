@@ -19,6 +19,7 @@ import type { Courier, ParcelSummary } from "@/models/parcel";
 import { assignDelivery as assignDeliveryAction, assignRole, loadDashboard } from "@/server/actions/parcels";
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dashboardYear = 2026;
 const terminalStatuses: ParcelStatus[] = ["DELIVERED", "FAILED_DELIVERY", "CANCELLED"];
 const fieldClass =
   "mt-1 w-full rounded-lg border border-[#d9dddf] bg-white px-3 py-2 text-sm text-[#292923] outline-none focus:border-[#ff914d]";
@@ -45,6 +46,7 @@ export default function DashboardPage() {
   const [isDemo, setIsDemo] = useState(false);
 
   const loadRecords = useCallback(async () => {
+    setIsLoading(true);
     try {
       const result = await loadDashboard();
       if (!result.ok) {
@@ -90,11 +92,10 @@ export default function DashboardPage() {
   );
   const monthlyTotals = useMemo(() => {
     const totals = Array.from({ length: 12 }, () => 0);
-    const year = new Date().getFullYear();
 
     for (const parcel of parcels) {
       const createdAt = new Date(parcel.created_at);
-      if (!Number.isNaN(createdAt.getTime()) && createdAt.getFullYear() === year) {
+      if (!Number.isNaN(createdAt.getTime()) && createdAt.getFullYear() === dashboardYear) {
         totals[createdAt.getMonth()] += 1;
       }
     }
@@ -155,18 +156,33 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="dashboard-background min-h-screen px-4 py-6 sm:px-7 sm:py-8">
+    <div
+      className="dashboard-background min-h-screen px-4 py-6 sm:px-7 sm:py-8"
+      aria-busy={isLoading}
+    >
       <div className="mx-auto max-w-7xl">
         <header className="mb-6 flex flex-col gap-4 px-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-xs font-bold tracking-[0.18em] text-[#555d61]">{role} WORKSPACE</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#1c1c19] sm:text-4xl">
-              {title}
-            </h1>
-            <p className="mt-2 text-sm text-[#78756f]">{roleDescription}</p>
+          <div className="min-w-0">
+            {isLoading ? (
+              <>
+                <Skeleton className="h-3 w-28 rounded" />
+                <Skeleton className="mt-3 h-10 w-72 max-w-full rounded-lg sm:w-96" />
+                <Skeleton className="mt-3 h-4 w-80 max-w-full rounded" />
+              </>
+            ) : (
+              <>
+                <p className="text-xs font-bold tracking-[0.18em] text-[#555d61]">{role} WORKSPACE</p>
+                <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#1c1c19] sm:text-4xl">
+                  {title}
+                </h1>
+                <p className="mt-2 text-sm text-[#78756f]">{roleDescription}</p>
+              </>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
-            {role === "CUSTOMER" && !isDemo && (
+            {isLoading ? (
+              <Skeleton className="h-11 w-40 rounded-xl" />
+            ) : role === "CUSTOMER" && !isDemo ? (
               <Link
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#393127] bg-[#1c1c19] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#353128]"
                 href="/shipping"
@@ -175,7 +191,7 @@ export default function DashboardPage() {
                 Register parcel
                 <ArrowUpRight className="text-[#f4b77f]" size={15} aria-hidden="true" />
               </Link>
-            )}
+            ) : null}
             {isDemo ? (
               <Link
                 href="/login?next=%2Fdashboard"
@@ -211,19 +227,22 @@ export default function DashboardPage() {
                 icon={<Package size={19} />}
                 note="Visible to your account based on its role"
                 title="Total parcels"
-                value={isLoading ? "—" : String(parcels.length)}
+                value={String(parcels.length)}
+                loading={isLoading}
               />
               <MetricCard
                 icon={<Clock3 size={19} />}
                 note="Awaiting the next delivery milestone"
                 title="In progress"
-                value={isLoading ? "—" : String(inProgress)}
+                value={String(inProgress)}
+                loading={isLoading}
               />
               <MetricCard
                 icon={<Truck size={19} />}
                 note="Completed delivery records"
                 title="Delivered"
-                value={isLoading ? "—" : String(delivered)}
+                value={String(delivered)}
+                loading={isLoading}
               />
             </section>
 
@@ -232,11 +251,11 @@ export default function DashboardPage() {
                 <div>
                   <h2 className="text-lg font-semibold text-[#1c1c19]">Parcel activity</h2>
                   <p className="mt-1 text-sm text-[#78756f]">
-                    Parcels created by month in {new Date().getFullYear()}.
+                    Parcels created by month in {dashboardYear}.
                   </p>
                 </div>
                 <span className="rounded-md bg-[#edf0f1] px-3 py-2 text-xs font-medium text-[#66635b]">
-                  Current year
+                  {dashboardYear}
                 </span>
               </div>
               <div className="mt-5 h-48 rounded-xl border border-dashed border-[#aeb6ba] bg-[#e5e8e9] px-4 pt-4 sm:h-52">
@@ -245,14 +264,42 @@ export default function DashboardPage() {
                   aria-label="Monthly parcel counts"
                   role="img"
                 >
-                  {monthlyTotals.map((total, index) => {
+                  {isLoading ? months.map((month) => (
+                    <div className="flex h-full flex-1 flex-col justify-end gap-2" key={month}>
+                      <Skeleton
+                        className="w-full rounded-t-md"
+                        style={{ height: `${35 + (months.indexOf(month) * 13) % 55}%` }}
+                      />
+                      <span className="text-center text-[10px] font-medium text-[#969188]">
+                        {month}
+                      </span>
+                    </div>
+                  )) : monthlyTotals.map((total, index) => {
                     const height = total === 0 ? 0 : Math.max(8, (total / monthlyPeak) * 100);
+                    const tooltipId = `monthly-parcel-tooltip-${index}`;
+
                     return (
-                      <div className="flex h-full flex-1 flex-col justify-end gap-2" key={months[index]}>
+                      <div
+                        className="group relative flex h-full flex-1 flex-col justify-end gap-2 outline-none"
+                        key={months[index]}
+                        tabIndex={0}
+                        aria-describedby={tooltipId}
+                      >
+                        <span
+                          className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 scale-95 whitespace-nowrap rounded-md bg-[#1c1c19] px-2.5 py-1.5 text-[11px] font-semibold text-white opacity-0 shadow-lg transition duration-75 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100"
+                          id={tooltipId}
+                          role="tooltip"
+                          style={{ bottom: `calc(${height}% + 2rem)` }}
+                        >
+                          {months[index]}: {total} {total === 1 ? "parcel" : "parcels"}
+                          <span
+                            aria-hidden="true"
+                            className="absolute left-1/2 top-full -translate-x-1/2 border-x-4 border-t-4 border-x-transparent border-t-[#1c1c19]"
+                          />
+                        </span>
                         <div
                           className="relative rounded-t-md bg-gradient-to-t from-[#1c1c19] via-[#554132] to-[#e8874c] opacity-90"
                           style={{ height: `${height}%` }}
-                          title={`${months[index]}: ${total} parcels`}
                         >
                           {total > 0 && (
                             <span className="absolute inset-x-0 top-0 h-1.5 bg-[#f4b77f]" />
@@ -278,17 +325,25 @@ export default function DashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-[#78756f]">Latest parcel</p>
-                  <h2 className="mt-1 break-all text-xl font-semibold text-[#1c1c19]">
-                    {latestParcel?.tracking_number ?? "No parcels yet"}
-                  </h2>
+                  {isLoading ? (
+                    <Skeleton className="mt-2 h-7 w-48 max-w-full rounded" />
+                  ) : (
+                    <h2 className="mt-1 break-all text-xl font-semibold text-[#1c1c19]">
+                      {latestParcel?.tracking_number ?? "No parcels yet"}
+                    </h2>
+                  )}
                 </div>
-                {latestParcel && (
+                {isLoading ? (
+                  <Skeleton className="h-7 w-24 rounded-full" />
+                ) : latestParcel ? (
                   <span className="rounded-full bg-[#f5d9bb] px-3 py-1.5 text-xs font-semibold text-[#393832] ring-1 ring-inset ring-[#e6c19a]">
                     {statusLabels[latestParcel.current_status]}
                   </span>
-                )}
+                ) : null}
               </div>
-              {latestParcel ? (
+              {isLoading ? (
+                <LatestParcelSkeleton />
+              ) : latestParcel ? (
                 <>
                   <p className="mt-4 text-xs text-[#78756f]">
                     Registered {formatDate(latestParcel.created_at)}
@@ -306,7 +361,7 @@ export default function DashboardPage() {
                 </>
               ) : (
                 <p className="mt-4 text-sm text-[#78756f]">
-                  {isLoading ? "Loading parcel records…" : "Parcels visible to your account will appear here."}
+                  Parcels visible to your account will appear here.
                 </p>
               )}
             </section>
@@ -324,9 +379,13 @@ export default function DashboardPage() {
                     Open a record for its stored information and tracking history.
                   </p>
                 </div>
-                <span className="rounded-md bg-[#edf0f1] px-3 py-2 text-xs font-semibold text-[#555d61]">
-                  {isLoading ? "Loading" : `${parcels.length} records`}
-                </span>
+                {isLoading ? (
+                  <Skeleton className="h-8 w-20 rounded-md" />
+                ) : (
+                  <span className="rounded-md bg-[#edf0f1] px-3 py-2 text-xs font-semibold text-[#555d61]">
+                    {parcels.length} records
+                  </span>
+                )}
               </div>
               <div
                 aria-label={role === "DELIVERY" ? "Assigned deliveries" : "Recent parcels"}
@@ -335,7 +394,9 @@ export default function DashboardPage() {
                 tabIndex={parcels.length > 3 ? 0 : undefined}
               >
                 <ul className="divide-y divide-[#e6e9ea]">
-                  {parcels.map((parcel) => (
+                  {isLoading ? Array.from({ length: 3 }, (_, index) => (
+                    <ParcelRowSkeleton key={index} />
+                  )) : parcels.map((parcel) => (
                     <li className="space-y-2 px-5 py-4 text-sm sm:px-6" key={parcel.parcel_id}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <Link
@@ -482,12 +543,14 @@ function MetricCard({
   value,
   note,
   icon,
+  loading = false,
   featured = false,
 }: {
   title: string;
   value: string;
   note: string;
   icon: ReactNode;
+  loading?: boolean;
   featured?: boolean;
 }) {
   return (
@@ -509,7 +572,11 @@ function MetricCard({
           <p className={`text-sm font-medium ${featured ? "text-white/80" : "text-[#78756f]"}`}>
             {title}
           </p>
-          <p className="mt-2 text-3xl font-semibold tracking-tight">{value}</p>
+          {loading ? (
+            <Skeleton className="mt-3 h-8 w-12 rounded-md" dark={featured} />
+          ) : (
+            <p className="mt-2 text-3xl font-semibold tracking-tight">{value}</p>
+          )}
         </div>
         <span
           aria-hidden="true"
@@ -524,5 +591,50 @@ function MetricCard({
         {note}
       </p>
     </article>
+  );
+}
+
+function Skeleton({
+  className,
+  dark = false,
+  style,
+}: {
+  className: string;
+  dark?: boolean;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`loading-glare ${dark ? "loading-glare-dark" : ""} ${className}`}
+      style={style}
+    />
+  );
+}
+
+function LatestParcelSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <Skeleton className="mt-4 h-3 w-32 rounded" />
+      <Skeleton className="mt-4 h-4 w-28 rounded" />
+      <Skeleton className="mt-2 h-4 w-full rounded" />
+      <Skeleton className="mt-5 h-11 w-full rounded-xl" />
+    </div>
+  );
+}
+
+function ParcelRowSkeleton() {
+  return (
+    <li className="space-y-2 px-5 py-4 sm:px-6" aria-hidden="true">
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-4 w-36 max-w-[55%] rounded" />
+        <Skeleton className="h-6 w-24 rounded-md" />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-3 w-28 rounded" />
+        <Skeleton className="h-3 w-20 rounded" />
+      </div>
+      <Skeleton className="h-3 w-full rounded" />
+    </li>
   );
 }

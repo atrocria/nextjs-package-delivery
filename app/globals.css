@@ -35,6 +35,51 @@ body {
     radial-gradient(ellipse at 85% 0%, rgba(255, 145, 77, 0.12), transparent 50%);
 }
 
+.loading-glare {
+  position: relative;
+  overflow: hidden;
+  background-color: #e6e9ea;
+}
+
+.loading-glare::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.72) 48%,
+    transparent 76%
+  );
+  content: "";
+  transform: translateX(-100%);
+  animation: loading-glare 1.35s ease-in-out infinite;
+}
+
+.loading-glare-dark {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.loading-glare-dark::after {
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.24) 48%,
+    transparent 76%
+  );
+}
+
+@keyframes loading-glare {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-glare::after {
+    animation: none;
+  }
+}
+
 @media (min-width: 769px) {
   html {
     scrollbar-color: #8c8679 transparent;

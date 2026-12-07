@@ -16,6 +16,12 @@ export type AccountCredentials = {
   password: string;
 };
 
+export type ProfileContactUpdate = {
+  phone: string;
+  address: string;
+  password: string;
+};
+
 export type CustomerRegistration = AccountCredentials & {
   fullName: string;
   phone: string;

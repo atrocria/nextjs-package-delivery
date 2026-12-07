@@ -2,8 +2,8 @@
 
 import { actionResult } from "@/server/actions/result";
 import { requiredText } from "@/models/validation";
-import type { AccountCredentials, CustomerRegistration } from "@/models/account";
-import { getCurrentAccount, signInUser, signUpUser, signOutUser } from "@/server/data/auth";
+import type { AccountCredentials, CustomerRegistration, ProfileContactUpdate } from "@/models/account";
+import { getCurrentAccount, signInUser, signUpUser, signOutUser, updateProfileContact } from "@/server/data/auth";
 
 export async function loadCurrentAccount() {
   return actionResult(getCurrentAccount);
@@ -33,5 +33,17 @@ export async function signUp(input: CustomerRegistration) {
 export async function signOut() {
   return actionResult(async () => {
     await signOutUser();
+  });
+}
+
+export async function updateContactDetails(input: ProfileContactUpdate) {
+  return actionResult(async () => {
+    if (!input || typeof input !== "object") throw new Error("Contact details are required.");
+    const phone = requiredText(input.phone, "Phone", 20);
+    const address = requiredText(input.address, "Address");
+    if (typeof input.password !== "string" || !input.password || input.password.length > 1024) {
+      throw new Error("Enter your password to confirm these changes.");
+    }
+    return updateProfileContact({ phone, address, password: input.password });
   });
 }

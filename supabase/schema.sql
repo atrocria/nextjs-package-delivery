@@ -55,6 +55,7 @@ create table if not exists public.profiles (
   user_id uuid primary key references auth.users (id) on delete cascade,
   full_name text,
   phone text,
+  address text,
   role text not null default 'customer' check (role in ('customer', 'courier')),
   created_at timestamptz not null default now()
 );
@@ -62,6 +63,7 @@ create table if not exists public.profiles (
 alter table public.profiles
   add column if not exists full_name text,
   add column if not exists phone text,
+  add column if not exists address text,
   add column if not exists role text not null default 'customer',
   add column if not exists created_at timestamptz not null default now();
 
@@ -83,12 +85,20 @@ alter table public.profiles enable row level security;
 
 revoke insert, update, delete on public.profiles from anon, authenticated;
 grant select on public.profiles to authenticated;
+grant update (phone, address) on public.profiles to authenticated;
 
 drop policy if exists "Users can read their own profile" on public.profiles;
 create policy "Users can read their own profile"
   on public.profiles for select
   to authenticated
   using ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can update their own contact details" on public.profiles;
+create policy "Users can update their own contact details"
+  on public.profiles for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 create or replace function public.handle_new_auth_user()
 returns trigger
@@ -97,15 +107,17 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  insert into public.profiles (user_id, full_name, phone)
+  insert into public.profiles (user_id, full_name, phone, address)
   values (
     new.id,
     nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''),
-    nullif(trim(new.raw_user_meta_data ->> 'phone'), '')
+    nullif(trim(new.raw_user_meta_data ->> 'phone'), ''),
+    nullif(trim(new.raw_user_meta_data ->> 'address'), '')
   )
   on conflict (user_id) do update
     set full_name = excluded.full_name,
-        phone = excluded.phone;
+        phone = excluded.phone,
+        address = excluded.address;
 
   return new;
 end;
@@ -118,11 +130,12 @@ create trigger on_auth_user_created_profile
 
 revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
 
-insert into public.profiles (user_id, full_name, phone)
+insert into public.profiles (user_id, full_name, phone, address)
 select
   users.id,
   nullif(trim(users.raw_user_meta_data ->> 'full_name'), ''),
-  nullif(trim(users.raw_user_meta_data ->> 'phone'), '')
+  nullif(trim(users.raw_user_meta_data ->> 'phone'), ''),
+  nullif(trim(users.raw_user_meta_data ->> 'address'), '')
 from auth.users as users
 on conflict (user_id) do nothing;
 
