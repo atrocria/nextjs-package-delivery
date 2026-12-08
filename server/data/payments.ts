@@ -168,7 +168,7 @@ export async function withdrawRefundRecord(
 export async function getPayableParcels(client: Client) {
   const { data, error } = await client
     .from("parcels")
-    .select("parcel_id, tracking_number, current_status, weight, delivery_zone")
+    .select("parcel_id, tracking_number, current_status, weight")
     .not("current_status", "in", "(DELIVERED,CANCELLED)")
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
@@ -177,6 +177,5 @@ export async function getPayableParcels(client: Client) {
     tracking_number: row.tracking_number,
     current_status: parseParcelStatus(row.current_status),
     weight: row.weight === null ? null : Number(row.weight),
-    delivery_zone: parseDeliveryZone(row.delivery_zone),
   }));
 }
