@@ -49,8 +49,10 @@ export type Payment = Omit<Tables["payments"]["Row"], "status" | "method"> & {
   method: PaymentMethod;
 };
 
-export type PaymentSummary = Pick<Payment, "payment_id" | "receipt_number" | "parcel_id" | "amount" | "method" | "status" | "paid_at" | "created_at"> & {
+export type PaymentSummary = Pick<Payment, "payment_id" | "receipt_number" | "parcel_id" | "amount" | "method" | "status" | "paid_at" | "created_at" | "reference_number"> & {
   tracking_number: string | null;
+  /** Current parcel status, used to preview the refundable amount before submitting. */
+  parcel_stage: ParcelStatus | null;
 };
 
 export type RefundRequest = Omit<Tables["refund_requests"]["Row"], "status" | "parcel_stage"> & {
