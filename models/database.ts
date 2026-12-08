@@ -55,11 +55,9 @@ export type Database = {
           preferred_delivery_date: string | null;
           preferred_delivery_time: string | null;
           payment_preference: string | null;
-          delivery_zone: string;
-          delivery_fee: number | null;
         };
-        Insert: { parcel_id?: never; tracking_number: string; customer_id: string; recipient_name: string; recipient_phone: string; pickup_address: string; delivery_address: string; description?: string | null; weight?: number | null; current_status?: string; created_at?: string; preferred_delivery_date?: string | null; preferred_delivery_time?: string | null; payment_preference?: string | null; delivery_zone?: string; delivery_fee?: number | null };
-        Update: { parcel_id?: never; tracking_number?: string; customer_id?: string; recipient_name?: string; recipient_phone?: string; pickup_address?: string; delivery_address?: string; description?: string | null; weight?: number | null; current_status?: string; created_at?: string; preferred_delivery_date?: string | null; preferred_delivery_time?: string | null; payment_preference?: string | null; delivery_zone?: string; delivery_fee?: number | null };
+        Insert: { parcel_id?: never; tracking_number: string; customer_id: string; recipient_name: string; recipient_phone: string; pickup_address: string; delivery_address: string; description?: string | null; weight?: number | null; current_status?: string; created_at?: string; preferred_delivery_date?: string | null; preferred_delivery_time?: string | null; payment_preference?: string | null };
+        Update: { parcel_id?: never; tracking_number?: string; customer_id?: string; recipient_name?: string; recipient_phone?: string; pickup_address?: string; delivery_address?: string; description?: string | null; weight?: number | null; current_status?: string; created_at?: string; preferred_delivery_date?: string | null; preferred_delivery_time?: string | null; payment_preference?: string | null };
         Relationships: [{ foreignKeyName: "parcels_customer_id_fkey"; columns: ["customer_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["user_id"] }];
       };
       tracking_history: {
