@@ -58,7 +58,11 @@ export type RefundRequest = Omit<Tables["refund_requests"]["Row"], "status" | "p
   parcel_stage: ParcelStatus;
 };
 
-export type RefundSummary = Pick<RefundRequest, "request_number" | "payment_id" | "parcel_id" | "paid_amount" | "refund_amount" | "parcel_stage" | "status" | "reason" | "created_at"> & {
+/** Shape returned by public.refund_request_summary(), already joined for display. */
+export type RefundSummary = Pick<
+  RefundRequest,
+  "request_number" | "paid_amount" | "refund_amount" | "parcel_stage" | "status" | "reason" | "created_at"
+> & {
   receipt_number: string;
   tracking_number: string;
   decision_remark: string | null;
