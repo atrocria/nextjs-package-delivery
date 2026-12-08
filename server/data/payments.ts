@@ -58,8 +58,6 @@ export async function listRefunds(client: Client): Promise<RefundSummary[]> {
   if (error) throw new Error(error.message);
   return data.map((row) => ({
     request_number: row.request_number,
-    payment_id: 0,
-    parcel_id: 0,
     receipt_number: row.receipt_number,
     tracking_number: row.tracking_number,
     paid_amount: Number(row.paid_amount),
