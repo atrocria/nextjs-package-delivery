@@ -12,6 +12,7 @@ import {
   type RefundSummary,
 } from "@/models/payment";
 import { parseParcelStatus } from "@/models/parcel";
+import type { ParcelStatus } from "@/utils/supabase/parcel-types";
 
 type Client = SupabaseClient<Database>;
 type Functions = Database["public"]["Functions"];
@@ -19,16 +20,23 @@ type Functions = Database["public"]["Functions"];
 const paymentColumns =
   "payment_id, receipt_number, parcel_id, customer_id, amount, method, reference_number, status, paid_at, created_at";
 
-async function trackingNumbers(client: Client, parcelIds: number[]) {
+type ParcelRef = { trackingNumber: string; stage: ParcelStatus };
+
+async function parcelRefs(client: Client, parcelIds: number[]) {
   const unique = [...new Set(parcelIds)];
-  const map = new Map<number, string>();
+  const map = new Map<number, ParcelRef>();
   if (!unique.length) return map;
   const { data, error } = await client
     .from("parcels")
-    .select("parcel_id, tracking_number")
+    .select("parcel_id, tracking_number, current_status")
     .in("parcel_id", unique);
   if (error) throw new Error(error.message);
-  for (const row of data) map.set(row.parcel_id, row.tracking_number);
+  for (const row of data) {
+    map.set(row.parcel_id, {
+      trackingNumber: row.tracking_number,
+      stage: parseParcelStatus(row.current_status),
+    });
+  }
   return map;
 }
 
@@ -39,18 +47,23 @@ export async function listPayments(client: Client): Promise<PaymentSummary[]> {
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
 
-  const numbers = await trackingNumbers(client, data.map((row) => row.parcel_id));
-  return data.map((row) => ({
-    payment_id: row.payment_id,
-    receipt_number: row.receipt_number,
-    parcel_id: row.parcel_id,
-    amount: Number(row.amount),
-    method: parsePaymentMethod(row.method),
-    status: parsePaymentStatus(row.status),
-    paid_at: row.paid_at,
-    created_at: row.created_at,
-    tracking_number: numbers.get(row.parcel_id) ?? null,
-  }));
+  const refs = await parcelRefs(client, data.map((row) => row.parcel_id));
+  return data.map((row) => {
+    const ref = refs.get(row.parcel_id);
+    return {
+      payment_id: row.payment_id,
+      receipt_number: row.receipt_number,
+      parcel_id: row.parcel_id,
+      amount: Number(row.amount),
+      method: parsePaymentMethod(row.method),
+      status: parsePaymentStatus(row.status),
+      paid_at: row.paid_at,
+      created_at: row.created_at,
+      reference_number: row.reference_number,
+      tracking_number: ref?.trackingNumber ?? null,
+      parcel_stage: ref?.stage ?? null,
+    };
+  });
 }
 
 export async function listRefunds(client: Client): Promise<RefundSummary[]> {
