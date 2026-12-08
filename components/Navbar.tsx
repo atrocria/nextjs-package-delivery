@@ -7,6 +7,7 @@ import AccountControls from "@/components/AccountControls";
 export default function Navbar() {
   const pathname = usePathname();
   const isDashboard = pathname === "/dashboard";
+  const isPayments = pathname === "/payments";
   const activeTab =
     pathname === "/dashboard"
       ? 0
@@ -75,7 +76,18 @@ export default function Navbar() {
           </Link>
         </div>
 
-        <div className="md:justify-self-end">
+        <div className="flex items-center gap-2 md:justify-self-end">
+          <Link
+            aria-current={isPayments ? "page" : undefined}
+            className={`inline-flex rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+              isPayments
+                ? "bg-[#090b14] text-white"
+                : "bg-[#d5d9db] text-[#41484c] hover:text-slate-950"
+            }`}
+            href="/payments"
+          >
+            Payments
+          </Link>
           <AccountControls isDashboard={isDashboard} />
         </div>
       </nav>
