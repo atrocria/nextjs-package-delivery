@@ -6,6 +6,7 @@ import { Eye, EyeOff } from "lucide-react";
 
 import type { CurrentAccount } from "@/models/account";
 import { loadCurrentAccount, updateContactDetails } from "@/server/actions/auth";
+import CourierSettings from "@/components/CourierSettings";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -217,6 +218,7 @@ export default function SettingsPage() {
         </div>
         </fieldset>
       </form>
+      {account.profile.role === "DELIVERY" && <CourierSettings />}
     </div>
   );
 }

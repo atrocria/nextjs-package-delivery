@@ -48,6 +48,10 @@ export async function registerShipping(details: ShippingDetails) {
       p_delivery_date: input.deliveryDate,
       p_delivery_time: input.deliveryTime,
       p_payment_preference: input.paymentMethod,
+      p_pickup_latitude: input.mapPins.from!.latitude,
+      p_pickup_longitude: input.mapPins.from!.longitude,
+      p_delivery_latitude: input.mapPins.to!.latitude,
+      p_delivery_longitude: input.mapPins.to!.longitude,
     });
     return tracking;
   });
