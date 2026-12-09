@@ -1213,7 +1213,8 @@ export default function Home() {
           text-decoration: none;
           color: inherit;
         }
-        a.nav-dashboard {
+        a.nav-dashboard,
+        a.profile-settings-link {
           color: white;
         }
         button,

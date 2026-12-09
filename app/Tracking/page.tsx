@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { type FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import {
@@ -24,16 +25,11 @@ type ParcelDetail = Pick<
   Parcel,
   | "tracking_number"
   | "recipient_name"
-  | "recipient_phone"
-  | "pickup_address"
-  | "delivery_address"
-  | "description"
-  | "weight"
   | "current_status"
   | "created_at"
   | "preferred_delivery_date"
   | "preferred_delivery_time"
->;
+> & Partial<Pick<Parcel, "recipient_phone" | "pickup_address" | "delivery_address" | "description" | "weight">>;
 type ParcelData = { role: AccountRole | null; isPublic?: boolean; parcel: ParcelDetail | null; events: TrackingEvent[] };
 
 const REFRESH_MS = 10_000;
@@ -97,24 +93,13 @@ function TrackingContent() {
               if (!silent) setErrorMessage(publicResult.error);
               return;
             }
-            const pub = publicResult.data as unknown as {
-              parcel: (Record<string, string | number | null> & { current_status: ParcelStatus }) | null;
-              events: TrackingEvent[];
-            };
+            const pub = publicResult.data;
             setData({
               role: null,
               isPublic: true,
-              parcel: pub.parcel
-                ? ({
-                    ...pub.parcel,
-                    recipient_phone: "",
-                    pickup_address: pub.parcel.pickup_area,
-                    delivery_address: pub.parcel.delivery_area,
-                    description: null,
-                  } as unknown as ParcelDetail)
-                : null,
+              parcel: pub.parcel,
               events: pub.events,
-            } as ParcelData);
+            });
             setLastUpdated(new Date());
             if (!silent) setErrorMessage(pub.parcel ? "" : "No parcel was found for this tracking number.");
           } else if (!silent) {
@@ -122,7 +107,7 @@ function TrackingContent() {
           }
           return;
         }
-        const next = result.data as unknown as ParcelData;
+        const next: ParcelData = result.data;
         setData(next);
         setLastUpdated(new Date());
         if (!silent) setErrorMessage(next.parcel ? "" : "No parcel was found for this tracking number.");
@@ -291,7 +276,11 @@ const trackingUrl =
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="text-sm font-medium text-[#78756f]">Tracking number</p>
-                      <h2 className="mt-1 text-2xl font-semibold text-[#1c1c19]">{parcel.tracking_number}</h2>
+                      <h2 className="mt-1 text-2xl font-semibold text-[#1c1c19]">
+                        <Link className="underline underline-offset-4 hover:text-[#a8531d]" href={`/parcels/${encodeURIComponent(parcel.tracking_number)}`}>
+                          {parcel.tracking_number}
+                        </Link>
+                      </h2>
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <span
@@ -383,10 +372,10 @@ const trackingUrl =
                   </div>
                   <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
                     <Info label="Recipient" value={parcel.recipient_name} />
-                    {!data?.isPublic && <Info label="Phone" value={parcel.recipient_phone} />}
-                    <Info label={data?.isPublic ? "Pickup area" : "Pickup address"} value={parcel.pickup_address} />
-                    <Info label={data?.isPublic ? "Delivery area" : "Delivery address"} value={parcel.delivery_address} />
-                    <Info label="Weight" value={`${parcel.weight} kg`} />
+                    {!data?.isPublic && <Info label="Phone" value={parcel.recipient_phone ?? "Not provided"} />}
+                    <Info label="Pickup address" value={data?.isPublic ? "Sign in to view" : parcel.pickup_address ?? "Not provided"} />
+                    <Info label="Delivery address" value={data?.isPublic ? "Sign in to view" : parcel.delivery_address ?? "Not provided"} />
+                    <Info label="Weight" value={data?.isPublic ? "Sign in to view" : parcel.weight == null ? "Not provided" : `${parcel.weight} kg`} />
                     <Info label="Registered" value={formatDateTime(parcel.created_at)} />
                     {parcel.description && <Info label="Description" value={parcel.description} />}
                   </dl>

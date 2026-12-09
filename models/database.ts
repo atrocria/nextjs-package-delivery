@@ -48,6 +48,10 @@ export type Database = {
           recipient_phone: string;
           pickup_address: string;
           delivery_address: string;
+          pickup_latitude: number | null;
+          pickup_longitude: number | null;
+          delivery_latitude: number | null;
+          delivery_longitude: number | null;
           description: string | null;
           weight: number | null;
           current_status: string;
@@ -56,8 +60,8 @@ export type Database = {
           preferred_delivery_time: string | null;
           payment_preference: string | null;
         };
-        Insert: { parcel_id?: never; tracking_number: string; customer_id: string; recipient_name: string; recipient_phone: string; pickup_address: string; delivery_address: string; description?: string | null; weight?: number | null; current_status?: string; created_at?: string; preferred_delivery_date?: string | null; preferred_delivery_time?: string | null; payment_preference?: string | null };
-        Update: { parcel_id?: never; tracking_number?: string; customer_id?: string; recipient_name?: string; recipient_phone?: string; pickup_address?: string; delivery_address?: string; description?: string | null; weight?: number | null; current_status?: string; created_at?: string; preferred_delivery_date?: string | null; preferred_delivery_time?: string | null; payment_preference?: string | null };
+        Insert: { parcel_id?: never; tracking_number: string; customer_id: string; recipient_name: string; recipient_phone: string; pickup_address: string; delivery_address: string; pickup_latitude?: number | null; pickup_longitude?: number | null; delivery_latitude?: number | null; delivery_longitude?: number | null; description?: string | null; weight?: number | null; current_status?: string; created_at?: string; preferred_delivery_date?: string | null; preferred_delivery_time?: string | null; payment_preference?: string | null };
+        Update: { parcel_id?: never; tracking_number?: string; customer_id?: string; recipient_name?: string; recipient_phone?: string; pickup_address?: string; delivery_address?: string; pickup_latitude?: number | null; pickup_longitude?: number | null; delivery_latitude?: number | null; delivery_longitude?: number | null; description?: string | null; weight?: number | null; current_status?: string; created_at?: string; preferred_delivery_date?: string | null; preferred_delivery_time?: string | null; payment_preference?: string | null };
         Relationships: [{ foreignKeyName: "parcels_customer_id_fkey"; columns: ["customer_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["user_id"] }];
       };
       tracking_history: {
@@ -70,9 +74,9 @@ export type Database = {
         ];
       };
       courier_personnel: {
-        Row: { user_id: string; staff_number: string; full_name: string; phone: string | null; employment_status: string };
-        Insert: { user_id: string; staff_number: string; full_name: string; phone?: string | null; employment_status?: string };
-        Update: { user_id?: string; staff_number?: string; full_name?: string; phone?: string | null; employment_status?: string };
+        Row: { user_id: string; staff_number: string; full_name: string; phone: string | null; employment_status: string; vehicle_type: string | null; vehicle_registration: string | null; availability: string };
+        Insert: { user_id: string; staff_number: string; full_name: string; phone?: string | null; employment_status?: string; vehicle_type?: string | null; vehicle_registration?: string | null; availability?: string };
+        Update: { user_id?: string; staff_number?: string; full_name?: string; phone?: string | null; employment_status?: string; vehicle_type?: string | null; vehicle_registration?: string | null; availability?: string };
         Relationships: [{ foreignKeyName: "delivery_personnel_user_id_fkey"; columns: ["user_id"]; isOneToOne: true; referencedRelation: "profiles"; referencedColumns: ["user_id"] }];
       };
     };
@@ -83,7 +87,7 @@ export type Database = {
         Returns: { parcel_id: number; tracking_number: string }[];
       };
       register_shipping_parcel: {
-        Args: { p_recipient_name: string; p_recipient_phone: string; p_pickup_address: string; p_delivery_address: string; p_description: string; p_weight: number; p_delivery_date: string; p_delivery_time: string; p_payment_preference: string };
+        Args: { p_recipient_name: string; p_recipient_phone: string; p_pickup_address: string; p_delivery_address: string; p_description: string; p_weight: number; p_delivery_date: string; p_delivery_time: string; p_payment_preference: string; p_pickup_latitude: number; p_pickup_longitude: number; p_delivery_latitude: number; p_delivery_longitude: number };
         Returns: { parcel_id: number; tracking_number: string }[];
       };
       get_public_parcel_tracking: {
@@ -112,6 +116,7 @@ export type Database = {
       };
       current_account_role: { Args: never; Returns: string };
       is_active_administrator: { Args: never; Returns: boolean };
+      courier_completed_count: { Args: never; Returns: number };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

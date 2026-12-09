@@ -16,6 +16,7 @@ import { type AccountRole, selectDashboardParcel, statusLabels, terminalStatuses
 import type { ProfileSummary } from "@/models/account";
 import type { Courier, ParcelSummary } from "@/models/parcel";
 import { assignDelivery as assignDeliveryAction, assignRole, loadDashboard } from "@/server/actions/parcels";
+import CourierDashboard from "@/components/CourierDashboard";
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const dashboardYear = 2026;
@@ -28,7 +29,7 @@ function formatDate(value: string) {
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [role, setRole] = useState<AccountRole>("CUSTOMER");
+  const [role, setRole] = useState<AccountRole | null>(null);
   const [parcels, setParcels] = useState<ParcelSummary[]>([]);
   const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
   const [couriers, setCouriers] = useState<Courier[]>([]);
@@ -36,6 +37,8 @@ export default function DashboardPage() {
   const [selectedRole, setSelectedRole] = useState<"ADMIN" | "DELIVERY">("DELIVERY");
   const [staffNumber, setStaffNumber] = useState("");
   const [trackingNumber, setTrackingNumber] = useState("");
+  const [trackingSearchOpen, setTrackingSearchOpen] = useState(false);
+  const [activeTrackingIndex, setActiveTrackingIndex] = useState(-1);
   const [courierId, setCourierId] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [notice, setNotice] = useState("");
@@ -101,6 +104,15 @@ export default function DashboardPage() {
     return totals;
   }, [parcels]);
   const monthlyPeak = Math.max(...monthlyTotals, 1);
+  const matchingParcels = trackingNumber.trim()
+    ? parcels.filter((parcel) => parcel.tracking_number.toUpperCase().includes(trackingNumber.trim().toUpperCase()))
+    : [];
+  const showTrackingOptions = trackingSearchOpen && trackingNumber.trim().length > 0;
+  useEffect(() => {
+    if (showTrackingOptions && activeTrackingIndex >= 0) {
+      document.getElementById(`tracking-option-${activeTrackingIndex}`)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [activeTrackingIndex, showTrackingOptions]);
   const latestParcel = role === "CUSTOMER" ? selectDashboardParcel(parcels) : parcels[0];
   const title =
     role === "ADMIN"
@@ -145,6 +157,8 @@ export default function DashboardPage() {
       if (!result.ok) throw new Error(result.error);
       setNotice("Parcel assigned to courier personnel.");
       setTrackingNumber("");
+      setTrackingSearchOpen(false);
+      setActiveTrackingIndex(-1);
       await loadRecords();
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Unable to assign this parcel.");
@@ -152,6 +166,9 @@ export default function DashboardPage() {
       setIsSaving(false);
     }
   }
+
+  if (!isLoading && role === null) return <p role="alert" className="p-8 text-red-700">{errorMessage || "Unable to load your dashboard."}</p>;
+  if (!isLoading && !isDemo && role === "DELIVERY") return <CourierDashboard />;
 
   return (
     <div
@@ -506,16 +523,70 @@ export default function DashboardPage() {
                     Assign a parcel to courier personnel.
                   </p>
                   <form className="mt-5 space-y-3" onSubmit={assignDelivery}>
-                    <label className="block text-xs font-semibold text-[#393832]">
-                      Tracking number
+                    <div className="relative">
+                      <label htmlFor="assignment-tracking-number" className="block text-xs font-semibold text-[#393832]">Tracking number</label>
                       <input
+                        id="assignment-tracking-number"
                         className={fieldClass}
                         required
+                        autoComplete="off"
+                        role="combobox"
+                        aria-autocomplete="list"
+                        aria-expanded={showTrackingOptions}
+                        aria-controls={showTrackingOptions ? "assignment-tracking-options" : undefined}
+                        aria-activedescendant={showTrackingOptions && activeTrackingIndex >= 0 && activeTrackingIndex < matchingParcels.length ? `tracking-option-${activeTrackingIndex}` : undefined}
                         value={trackingNumber}
-                        onChange={(event) => setTrackingNumber(event.target.value.toUpperCase())}
+                        onFocus={() => setTrackingSearchOpen(true)}
+                        onBlur={() => { setTrackingSearchOpen(false); setActiveTrackingIndex(-1); }}
+                        onChange={(event) => {
+                          setTrackingNumber(event.target.value.toUpperCase());
+                          setTrackingSearchOpen(true);
+                          setActiveTrackingIndex(-1);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") {
+                            setTrackingSearchOpen(false);
+                          } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && matchingParcels.length > 0) {
+                            event.preventDefault();
+                            setTrackingSearchOpen(true);
+                            setActiveTrackingIndex((index) => event.key === "ArrowDown"
+                              ? Math.min(index + 1, matchingParcels.length - 1)
+                              : index <= 0 ? matchingParcels.length - 1 : index - 1);
+                          } else if (event.key === "Enter" && showTrackingOptions && activeTrackingIndex >= 0 && activeTrackingIndex < matchingParcels.length) {
+                            event.preventDefault();
+                            setTrackingNumber(matchingParcels[activeTrackingIndex].tracking_number);
+                            setTrackingSearchOpen(false);
+                            setActiveTrackingIndex(-1);
+                          }
+                        }}
                         placeholder="PLP-YYYYMMDD-00000001"
                       />
-                    </label>
+                      {showTrackingOptions && (
+                        <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-[#d9dddf] bg-white shadow-lg">
+                          <ul id="assignment-tracking-options" role="listbox" aria-label="Matching parcels" className="max-h-[8.25rem] overflow-y-auto">
+                              {matchingParcels.map((parcel, index) => (
+                                <li
+                                  id={`tracking-option-${index}`}
+                                  key={parcel.parcel_id}
+                                  role="option"
+                                  aria-selected={index === activeTrackingIndex}
+                                  className={`flex h-11 cursor-pointer items-center justify-between gap-2 px-3 text-sm ${index === activeTrackingIndex ? "bg-[#fff1e5]" : "hover:bg-[#f7f7f3]"}`}
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onClick={() => {
+                                    setTrackingNumber(parcel.tracking_number);
+                                    setTrackingSearchOpen(false);
+                                    setActiveTrackingIndex(-1);
+                                  }}
+                                >
+                                  <span className="truncate">{parcel.tracking_number}</span>
+                                  <span className="shrink-0 text-xs text-[#78756f]">{statusLabels[parcel.current_status]}</span>
+                                </li>
+                              ))}
+                          </ul>
+                          {matchingParcels.length === 0 && <p role="status" className="px-3 py-3 text-sm text-[#78756f]">No matching parcels.</p>}
+                        </div>
+                      )}
+                    </div>
                     <label className="block text-xs font-semibold text-[#393832]">
                       Courier personnel
                       <select
@@ -526,8 +597,8 @@ export default function DashboardPage() {
                       >
                         <option value="">Select courier</option>
                         {couriers.map((courier) => (
-                          <option value={courier.user_id} key={courier.user_id}>
-                            {courier.full_name} — {courier.staff_number}
+                          <option value={courier.user_id} key={courier.user_id} disabled={courier.availability !== "AVAILABLE"}>
+                            {profiles.find((profile) => profile.user_id === courier.user_id)?.full_name || courier.full_name} — {courier.vehicle_type?.trim() || "Not registered"}{courier.availability !== "AVAILABLE" ? " (Unavailable)" : ""}
                           </option>
                         ))}
                       </select>

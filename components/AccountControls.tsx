@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, ChevronDown, LayoutDashboard, LogOut, Settings, UserRound } from "lucide-react";
+import { loadCurrentAccount, signOut } from "@/server/actions/auth";
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 
 import type { CurrentAccount } from "@/models/account";
-import { loadCurrentAccount, signOut } from "@/server/actions/auth";
+import Link from "next/link";
 
 type Props = {
   variant?: "default" | "home" | "shipping";
@@ -99,7 +99,7 @@ export default function AccountControls({ variant = "default", darkRegisterButto
     return (
       <div className="flex items-center gap-2">
         <Link onClick={onNavigate} className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 sm:px-4" href="/login">Sign in</Link>
-        <Link onClick={onNavigate} className={`rounded-xl px-3 py-2 text-sm font-semibold transition sm:px-4 ${darkRegisterButton ? "bg-slate-950 text-white hover:bg-[#353128]" : "bg-blue-600 text-white hover:bg-blue-700"}`} href="/register">Register</Link>
+        <Link onClick={onNavigate} className={`rounded-xl px-3 py-2 text-sm font-semibold transition sm:px-4 ${darkRegisterButton ? "bg-slate-950 text-white hover:bg-[#353128]" : "bg-gray-900 text-white hover:bg-black"}`} href="/register">Register</Link>
       </div>
     );
   }
@@ -143,7 +143,7 @@ export default function AccountControls({ variant = "default", darkRegisterButto
           <button type="button" disabled={signingOut} onClick={() => void handleSignOut()} className="flex min-h-10 w-full items-center gap-2 rounded-xl bg-red-600 px-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
             <LogOut size={16} aria-hidden="true" /> {signingOut ? "Logging out…" : "Log out"}
           </button>
-          <Link href="/settings" onClick={() => { setOpen(false); onNavigate?.(); }} className="mt-2 flex min-h-10 items-center gap-2 rounded-xl bg-[#1c1c19] px-3 text-sm font-semibold text-white hover:bg-[#353128]">
+          <Link href="/settings" onClick={() => { setOpen(false); onNavigate?.(); }} className="profile-settings-link mt-2 flex min-h-10 items-center gap-2 rounded-xl bg-[#1c1c19] px-3 text-sm font-semibold text-white hover:bg-[#353128]">
             <Settings size={16} aria-hidden="true" /> Settings
           </Link>
           {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}

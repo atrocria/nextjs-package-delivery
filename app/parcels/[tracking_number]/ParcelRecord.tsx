@@ -31,8 +31,12 @@ export default function ParcelRecord({ trackingNumber }: { trackingNumber: strin
       if (!result.ok) {
         if (result.code === "AUTH_REQUIRED" && demoParcelsEnabled) {
           const demoParcel = demoParcels.find((item) => item.tracking_number === trackingNumber.toUpperCase());
-          setParcel(demoParcel ?? null);
-          setEvents(demoParcel ? demoTrackingHistory[demoParcel.tracking_number] ?? [] : []);
+          if (!demoParcel) {
+            router.replace(`/login?next=${encodeURIComponent(`/parcels/${trackingNumber}`)}`);
+            return;
+          }
+          setParcel(demoParcel);
+          setEvents(demoTrackingHistory[demoParcel.tracking_number] ?? []);
           setRole("CUSTOMER");
           setErrorMessage("");
           setIsDemo(true);
@@ -41,6 +45,10 @@ export default function ParcelRecord({ trackingNumber }: { trackingNumber: strin
         } else {
           setErrorMessage(result.error);
         }
+        return;
+      }
+      if (result.data.role === "DELIVERY") {
+        router.replace(`/delivery#${encodeURIComponent(trackingNumber)}`);
         return;
       }
       setIsDemo(false);

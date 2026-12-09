@@ -38,7 +38,7 @@ The registration form and signup action require matching passwords of at least 8
 
 When Supabase is configured but there is no session, the dashboard and example parcel records show labeled, read-only example data. Edit `utils/demo-parcels.ts` to change it, or set `demoParcelsEnabled` to `false` to restore the sign-in redirects. Example records are not saved to Supabase. Registration and updates still require authentication; connection and other authentication errors are shown rather than replaced with examples.
 
-The tracking page is also available when signed out; looking up a tracking number requires signing in.
+The tracking page supports signed-out lookups with a masked recipient; pickup and delivery addresses, weight, and free-form history locations are omitted from public tracking. Signed-in parcel details remain subject to the existing access policies. Apply the public tracking privacy migration to each database before relying on this protection.
 
 The connected project also contains four separate school-demo parcels for the recently created customer account. These are real database rows, marked `[SCHOOL DEMO]` in their descriptions and tracking-history remarks. They can be edited in the Supabase table editor. To remove just these examples, run the following in the SQL editor (the transaction rolls back if another record, such as a delivery assignment, still references a parcel):
 
@@ -81,11 +81,22 @@ The connected Supabase project owns the parcel workflow. The backend uses databa
 - `confirm_parcel_received` lets the owning active customer or an active administrator confirm a delivered parcel as received and records the confirmation in tracking history. Customers who have not received a delivered parcel can use the support page instead.
 - `cancel_customer_parcel` lets the owning active customer cancel a registered parcel before pickup, cancels any active courier assignment, and records the cancellation in tracking history.
 
-Role differences in the dashboard are deliberately basic:
+Role differences in the dashboard:
 
 - Customers can register and view their own parcels.
 - Administrators can view all operational parcels, promote registered accounts, and assign couriers.
-- Courier personnel can view only assigned deliveries and add the next tracking update.
+- Courier personnel get an assigned-delivery dashboard and a full-screen delivery workspace. Registered assignments await pickup; after pickup, couriers advance the existing statuses or report a failed delivery with a required reason. Customers still confirm receipt.
+
+### Courier workspace
+
+Apply the courier workspace migration to the target Supabase database before using courier dashboards or changing assignments. Existing couriers default to Available. In Settings they can save vehicle type and registration and change availability separately from their contact details. Unavailable couriers cannot receive new assignments; existing assignments remain active.
+
+The delivery map uses Leaflet and OpenStreetMap tiles. Navigation is limited to an approximate bounding box covering Peninsular Malaysia, which also includes some neighboring areas. The closest zoom levels enlarge tiles beyond their native resolution. Apply the shipping map pins migration to save pickup and delivery pins for new shipments. Older parcels without saved coordinates require a manual pin unless their address is an exact latitude, longitude pair. When the courier selects **Use my location**, a dashed line connects their position to the pin; it is a straight-line guide, **not road directions**. The map does not geocode addresses or calculate road routes. The courier can open Google Maps directions for the displayed address. Map tile requests can disclose the viewed area to the tile provider; opening Google Maps sends the selected address to Google. The public OpenStreetMap tile service is best-effort and subject to its [usage policy](https://operations.osmfoundation.org/policies/tiles/); use an appropriate provider or self-host tiles for production. Configure `NEXT_PUBLIC_COURIER_TILE_URL` before building to change the tile URL and ensure the provider's attribution requirements are met. Do not use the public Nominatim geocoder for parcel tracking.
+
+On mobile, pinch to zoom; the map's information icon explains the selected pin, while the location and pin icons retain their usual actions.
+
+Run `tests/courier-workspace.sql` against a disposable Supabase database after applying its migrations; the test rolls back its fixture data. The test requires the existing parcel workflow schema and functions.
+Run `tests/shipping-map-pins.sql` the same way to check shipping pin persistence and legacy registration.
 
 To establish the first administrator, register the intended account normally, then run this once in the Supabase SQL Editor with that account's UUID:
 

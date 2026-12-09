@@ -5,7 +5,7 @@ import { optionalText, parseParcelWeight, requiredText } from "@/models/validati
 import { getDashboard, getParcel, getParcelList, getRole, registerParcelRecord, assignRoleRecord, assignDeliveryRecord, updateDeliveryRecord, confirmParcelReceivedRecord, cancelCustomerParcelRecord } from "@/server/data/parcels";
 import { requireSession } from "@/server/data/session";
 import { createClient } from "@/utils/supabase/server";
-import { parseParcelStatus, type RegisterParcelInput } from "@/models/parcel";
+import { parseParcelStatus, type Parcel, type RegisterParcelInput, type TrackingEvent } from "@/models/parcel";
 
 export async function loadDashboard() {
   return actionResult(async () => {
@@ -29,13 +29,26 @@ export async function loadPublicParcel(trackingNumber: string) {
     const { data, error } = await client.rpc("get_public_parcel_tracking", { p_tracking_number: number });
     if (error) throw new Error(error.message);
     const result = data as {
-      parcel: { current_status: string } & Record<string, unknown>;
-      events: { status: string }[];
+      parcel: Pick<Parcel, "tracking_number" | "recipient_name" | "created_at" | "preferred_delivery_date" | "preferred_delivery_time"> & { current_status: string };
+      events: (Pick<TrackingEvent, "tracking_id" | "created_at"> & { status: string })[];
     } | null;
     if (!result) return { parcel: null, events: [] };
     return {
-      parcel: { ...result.parcel, current_status: parseParcelStatus(result.parcel.current_status) },
-      events: result.events.map((event) => ({ ...event, status: parseParcelStatus(event.status) })),
+      parcel: {
+        tracking_number: result.parcel.tracking_number,
+        recipient_name: result.parcel.recipient_name,
+        current_status: parseParcelStatus(result.parcel.current_status),
+        created_at: result.parcel.created_at,
+        preferred_delivery_date: result.parcel.preferred_delivery_date,
+        preferred_delivery_time: result.parcel.preferred_delivery_time,
+      },
+      events: result.events.map((event) => ({
+        tracking_id: event.tracking_id,
+        status: parseParcelStatus(event.status),
+        location: null,
+        remarks: null,
+        created_at: event.created_at,
+      })),
     };
   });
 }
@@ -94,6 +107,7 @@ export async function updateDeliveryStatus(trackingNumber: string, nextStatus: s
     if (status === "RECEIVED") throw new Error("Only customers and administrators can confirm receipt.");
     const place = optionalText(location, "Location", 200);
     const note = optionalText(remarks, "Remarks", 500);
+    if (status === "FAILED_DELIVERY" && !note) throw new Error("A reason is required for a failed delivery.");
     const { client, user } = await requireSession();
     if (await getRole(client, user.id) !== "DELIVERY") throw new Error("Only couriers can update deliveries.");
     await updateDeliveryRecord(client, {
