@@ -37,6 +37,17 @@ export async function getDashboard(client: Client, userId: string) {
   };
 }
 
+export async function getParcelList(client: Client, userId: string) {
+  const role = await getRole(client, userId);
+  let query = client.from("parcels")
+    .select("parcel_id, tracking_number, current_status, recipient_name, pickup_address, delivery_address, customer_id, created_at")
+    .order("created_at", { ascending: false });
+  if (role === "CUSTOMER") query = query.eq("customer_id", userId);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return { role, parcels: data.map((parcel) => ({ ...parcel, current_status: parseParcelStatus(parcel.current_status) })) };
+}
+
 export async function getParcel(client: Client, userId: string, trackingNumber: string) {
   const role = await getRole(client, userId);
   const { data, error } = await client.from("parcels")
@@ -80,5 +91,15 @@ export async function assignDeliveryRecord(client: Client, args: Functions["assi
 
 export async function updateDeliveryRecord(client: Client, args: Functions["record_delivery_status"]["Args"]) {
   const { error } = await client.rpc("record_delivery_status", args);
+  if (error) throw new Error(error.message);
+}
+
+export async function confirmParcelReceivedRecord(client: Client, trackingNumber: string) {
+  const { error } = await client.rpc("confirm_parcel_received", { p_tracking_number: trackingNumber });
+  if (error) throw new Error(error.message);
+}
+
+export async function cancelCustomerParcelRecord(client: Client, trackingNumber: string) {
+  const { error } = await client.rpc("cancel_customer_parcel", { p_tracking_number: trackingNumber });
   if (error) throw new Error(error.message);
 }

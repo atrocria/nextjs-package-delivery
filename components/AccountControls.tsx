@@ -10,11 +10,11 @@ import { loadCurrentAccount, signOut } from "@/server/actions/auth";
 
 type Props = {
   variant?: "default" | "home" | "shipping";
-  isDashboard?: boolean;
+  darkRegisterButton?: boolean;
   onNavigate?: () => void;
 };
 
-export default function AccountControls({ variant = "default", isDashboard = false, onNavigate }: Props) {
+export default function AccountControls({ variant = "default", darkRegisterButton = false, onNavigate }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [account, setAccount] = useState<CurrentAccount | null | undefined>(undefined);
@@ -99,7 +99,7 @@ export default function AccountControls({ variant = "default", isDashboard = fal
     return (
       <div className="flex items-center gap-2">
         <Link onClick={onNavigate} className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 sm:px-4" href="/login">Sign in</Link>
-        <Link onClick={onNavigate} className={`rounded-xl px-3 py-2 text-sm font-semibold transition sm:px-4 ${isDashboard ? "bg-slate-950 text-white hover:bg-[#353128]" : "bg-blue-600 text-white hover:bg-blue-700"}`} href="/register">Register</Link>
+        <Link onClick={onNavigate} className={`rounded-xl px-3 py-2 text-sm font-semibold transition sm:px-4 ${darkRegisterButton ? "bg-slate-950 text-white hover:bg-[#353128]" : "bg-blue-600 text-white hover:bg-blue-700"}`} href="/register">Register</Link>
       </div>
     );
   }

@@ -66,17 +66,6 @@ export default function LoginPage() {
           width: 100%;
           max-width: 440px;
         }
-        .auth-logo {
-          font-family: "Fredoka", sans-serif;
-          font-size: 36px;
-          font-weight: 700;
-          letter-spacing: -2px;
-          color: var(--dark);
-          text-decoration: none;
-          display: inline-block;
-          margin-bottom: 32px;
-        }
-        .auth-logo span { color: var(--orange); }
         .auth-heading {
           font-family: "Fredoka", sans-serif;
           font-size: 36px;
@@ -199,8 +188,6 @@ export default function LoginPage() {
 
       <div className="auth-page">
         <div className="auth-card">
-          <Link href="/?home=1" className="auth-logo">plop<span>.</span></Link>
-
           <div className="auth-icon-banner">
             <Package size={18} />
             Sign in to track &amp; manage your parcels

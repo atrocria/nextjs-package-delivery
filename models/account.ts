@@ -8,6 +8,7 @@ export type AccountProfile = Omit<Tables["profiles"]["Row"], "role"> & { role: A
 export type ProfileSummary = Pick<AccountProfile, "user_id" | "full_name" | "role">;
 export type CurrentAccount = {
   email: string | null;
+  pendingEmail: string | null;
   profile: AccountProfile;
 };
 
@@ -17,6 +18,7 @@ export type AccountCredentials = {
 };
 
 export type ProfileContactUpdate = {
+  email: string;
   phone: string;
   address: string;
   password: string;
@@ -24,6 +26,7 @@ export type ProfileContactUpdate = {
 
 export type CustomerRegistration = AccountCredentials & {
   fullName: string;
+  confirmPassword: string;
   phone: string;
   address: string;
 };

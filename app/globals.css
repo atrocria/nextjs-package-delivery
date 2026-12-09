@@ -35,6 +35,82 @@ body {
     radial-gradient(ellipse at 85% 0%, rgba(255, 145, 77, 0.12), transparent 50%);
 }
 
+.delivered-badge {
+  position: relative;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(115deg, #4b218b, #194e9f) padding-box,
+    linear-gradient(115deg, #9869dc, #65a2ee) border-box;
+  color: #fff;
+}
+
+.delivered-badge--animated {
+  overflow: hidden;
+  animation: delivered-badge-pulse 5.2s ease-in-out infinite;
+}
+
+.delivered-badge--animated::after {
+  position: absolute;
+  inset: -2px auto -2px 0;
+  width: 55%;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.25) 44%, rgba(255, 255, 255, 0.9) 50%, rgba(255, 255, 255, 0.25) 56%, transparent 62%);
+  content: "";
+  pointer-events: none;
+  animation: delivered-border-glare 5.2s linear infinite;
+}
+
+@keyframes delivered-border-glare {
+  from { transform: translateX(-110%); }
+  61.538%, to { transform: translateX(185%); }
+}
+
+@keyframes delivered-badge-pulse {
+  0%, 61.538%, 100% { transform: scale(1); }
+  30.769% { transform: scale(1.05); }
+}
+
+.parcel-confirmation-icon {
+  display: grid;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.parcel-confirmation-icon svg {
+  width: 64px;
+  height: 64px;
+}
+
+.parcel-confirmation-icon-registered {
+  background: #5dbc5d;
+}
+
+.parcel-confirmation-icon-cancelled {
+  background: #1c1c19;
+}
+
+.parcel-confirmation-tick,
+.parcel-confirmation-scratch {
+  stroke-dasharray: 120;
+  stroke-dashoffset: 120;
+  animation: parcel-confirmation-draw 1.6s ease-out forwards;
+}
+
+@keyframes parcel-confirmation-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+.settings-password-shake {
+  animation: settings-password-shake 0.4s ease-in-out;
+}
+
+@keyframes settings-password-shake {
+  25%, 75% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+}
+
 .loading-glare {
   position: relative;
   overflow: hidden;
@@ -75,6 +151,24 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .parcel-confirmation-tick,
+  .parcel-confirmation-scratch {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .settings-password-shake {
+    animation: none;
+  }
+
+  .delivered-badge--animated {
+    animation: none;
+  }
+
+  .delivered-badge--animated::after {
+    display: none;
+  }
+
   .loading-glare::after {
     animation: none;
   }

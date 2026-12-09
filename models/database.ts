@@ -86,6 +86,10 @@ export type Database = {
         Args: { p_recipient_name: string; p_recipient_phone: string; p_pickup_address: string; p_delivery_address: string; p_description: string; p_weight: number; p_delivery_date: string; p_delivery_time: string; p_payment_preference: string };
         Returns: { parcel_id: number; tracking_number: string }[];
       };
+      get_public_parcel_tracking: {
+        Args: { p_tracking_number: string };
+        Returns: unknown;
+      };
       assign_user_role: {
         Args: { p_user_id: string; p_role: string; p_staff_number?: string };
         Returns: undefined;
@@ -96,6 +100,14 @@ export type Database = {
       };
       record_delivery_status: {
         Args: { p_tracking_number: string; p_next_status: string; p_location?: string; p_remarks?: string };
+        Returns: undefined;
+      };
+      confirm_parcel_received: {
+        Args: { p_tracking_number: string };
+        Returns: undefined;
+      };
+      cancel_customer_parcel: {
+        Args: { p_tracking_number: string };
         Returns: undefined;
       };
       current_account_role: { Args: never; Returns: string };

@@ -18,7 +18,7 @@ import {
 
 import type { Courier, Parcel, TrackingEvent } from "@/models/parcel";
 import { type AccountRole, type ParcelStatus, parcelStatuses, statusLabels } from "@/utils/supabase/parcel-types";
-import { assignDelivery, loadDashboard, loadParcel, updateDeliveryStatus } from "@/server/actions/parcels";
+import { assignDelivery, loadDashboard, loadParcel, loadPublicParcel, updateDeliveryStatus } from "@/server/actions/parcels";
 
 type ParcelDetail = Pick<
   Parcel,
@@ -34,11 +34,11 @@ type ParcelDetail = Pick<
   | "preferred_delivery_date"
   | "preferred_delivery_time"
 >;
-type ParcelData = { role: AccountRole; parcel: ParcelDetail | null; events: TrackingEvent[] };
+type ParcelData = { role: AccountRole | null; isPublic?: boolean; parcel: ParcelDetail | null; events: TrackingEvent[] };
 
 const REFRESH_MS = 10_000;
 const failureStatuses: ParcelStatus[] = ["FAILED_DELIVERY", "CANCELLED"];
-const terminalStatuses: ParcelStatus[] = ["DELIVERED", "FAILED_DELIVERY", "CANCELLED"];
+const terminalStatuses: ParcelStatus[] = ["RECEIVED", "FAILED_DELIVERY", "CANCELLED"];
 const progressSteps = parcelStatuses.filter((status) => !failureStatuses.includes(status));
 
 const fieldClass =
@@ -92,7 +92,31 @@ function TrackingContent() {
         const result = await loadParcel(number);
         if (!result.ok) {
           if (result.code === "AUTH_REQUIRED") {
-            router.replace(`/login?next=${encodeURIComponent("/Tracking?tn=" + number)}`);
+            const publicResult = await loadPublicParcel(number);
+            if (!publicResult.ok) {
+              if (!silent) setErrorMessage(publicResult.error);
+              return;
+            }
+            const pub = publicResult.data as unknown as {
+              parcel: (Record<string, string | number | null> & { current_status: ParcelStatus }) | null;
+              events: TrackingEvent[];
+            };
+            setData({
+              role: null,
+              isPublic: true,
+              parcel: pub.parcel
+                ? ({
+                    ...pub.parcel,
+                    recipient_phone: "",
+                    pickup_address: pub.parcel.pickup_area,
+                    delivery_address: pub.parcel.delivery_area,
+                    description: null,
+                  } as unknown as ParcelDetail)
+                : null,
+              events: pub.events,
+            } as ParcelData);
+            setLastUpdated(new Date());
+            if (!silent) setErrorMessage(pub.parcel ? "" : "No parcel was found for this tracking number.");
           } else if (!silent) {
             setErrorMessage(result.error);
           }
@@ -108,7 +132,7 @@ function TrackingContent() {
         if (!silent) setIsLoading(false);
       }
     },
-    [router],
+    [],
   );
 
   // load when a tracking number is chosen
@@ -271,12 +295,14 @@ const trackingUrl =
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <span
-                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${
-                          isFailure
-                            ? "bg-red-50 text-red-800 ring-red-200"
-                            : parcel.current_status === "DELIVERED"
-                              ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
-                              : "bg-[#f5d9bb] text-[#393832] ring-[#e6c19a]"
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+                          parcel.current_status === "DELIVERED"
+                            ? "delivered-badge"
+                            : `ring-1 ring-inset ${isFailure
+                              ? "bg-red-50 text-red-800 ring-red-200"
+                              : parcel.current_status === "RECEIVED"
+                                ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
+                                : "bg-[#f5d9bb] text-[#393832] ring-[#e6c19a]"}`
                         }`}
                       >
                         {statusLabels[parcel.current_status]}
@@ -357,9 +383,9 @@ const trackingUrl =
                   </div>
                   <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
                     <Info label="Recipient" value={parcel.recipient_name} />
-                    <Info label="Phone" value={parcel.recipient_phone} />
-                    <Info label="Pickup address" value={parcel.pickup_address} />
-                    <Info label="Delivery address" value={parcel.delivery_address} />
+                    {!data?.isPublic && <Info label="Phone" value={parcel.recipient_phone} />}
+                    <Info label={data?.isPublic ? "Pickup area" : "Pickup address"} value={parcel.pickup_address} />
+                    <Info label={data?.isPublic ? "Delivery area" : "Delivery address"} value={parcel.delivery_address} />
                     <Info label="Weight" value={`${parcel.weight} kg`} />
                     <Info label="Registered" value={formatDateTime(parcel.created_at)} />
                     {parcel.description && <Info label="Description" value={parcel.description} />}
@@ -492,7 +518,7 @@ const trackingUrl =
                       value={nextStatus}
                       onChange={(e) => setNextStatus(e.target.value as ParcelStatus)}
                     >
-                      {parcelStatuses.map((status) => (
+                      {parcelStatuses.filter((status) => status !== "RECEIVED").map((status) => (
                         <option key={status} value={status}>
                           {statusLabels[status]}
                         </option>
@@ -535,7 +561,7 @@ const DEFAULT_LEAD_DAYS = 3;
 function estimateDelivery(parcel: ParcelDetail, events: TrackingEvent[]) {
   const format = (date: Date) => new Intl.DateTimeFormat(undefined, { dateStyle: "full" }).format(date);
 
-  if (parcel.current_status === "DELIVERED") {
+  if (parcel.current_status === "DELIVERED" || parcel.current_status === "RECEIVED") {
     const last = [...events].reverse().find((event) => event.status === "DELIVERED");
     return {
       label: "Delivered on",

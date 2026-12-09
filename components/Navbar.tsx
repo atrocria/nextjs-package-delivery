@@ -6,13 +6,13 @@ import AccountControls from "@/components/AccountControls";
 
 export default function Navbar() {
   const pathname = usePathname();
-  const isDashboard = pathname === "/dashboard";
+  const isDashboard = pathname === "/dashboard" || pathname === "/parcels";
   const activeTab =
-    pathname === "/dashboard"
+    pathname === "/dashboard" || pathname === "/parcels"
       ? 0
       : pathname === "/shipping" || pathname.startsWith("/shipping/") || pathname === "/parcels/new"
         ? 1
-        : pathname === "/"
+        : pathname === "/Tracking" || pathname.startsWith("/Tracking/")
           ? 2
           : -1;
   if (pathname === "/") {
@@ -36,7 +36,7 @@ export default function Navbar() {
           plop<span className="text-[#ff914d]">.</span>
         </Link>
 
-        <div className="relative order-last grid w-full grid-cols-3 rounded-2xl bg-[#d5d9db] p-1 text-sm font-medium text-[#41484c] md:order-none md:w-auto">
+        <div className="relative order-last grid w-full grid-cols-3 rounded-2xl bg-[#d5d9db] p-1 text-xs font-medium text-[#41484c] sm:text-sm md:order-none md:w-auto">
           {activeTab >= 0 && (
             <span
               aria-hidden="true"
@@ -46,7 +46,7 @@ export default function Navbar() {
           )}
           <Link
             aria-current={activeTab === 0 ? "page" : undefined}
-            className={`relative z-10 rounded-xl px-4 py-2 text-center transition-colors ${
+            className={`relative z-10 whitespace-nowrap rounded-xl px-1 py-2 text-center transition-colors sm:px-4 ${
               activeTab === 0 ? "text-white" : "hover:text-slate-950"
             }`}
             href="/dashboard"
@@ -56,27 +56,27 @@ export default function Navbar() {
 
           <Link
             aria-current={activeTab === 1 ? "page" : undefined}
-            className={`relative z-10 rounded-xl px-4 py-2 text-center transition-colors ${
+            className={`relative z-10 whitespace-nowrap rounded-xl px-1 py-2 text-center transition-colors sm:px-4 ${
               activeTab === 1 ? "text-white" : "hover:text-slate-950"
             }`}
             href="/shipping"
           >
-            Shipping
+            Ship a parcel
           </Link>
 
           <Link
             aria-current={activeTab === 2 ? "page" : undefined}
-            className={`relative z-10 rounded-xl px-4 py-2 text-center transition-colors ${
+            className={`relative z-10 whitespace-nowrap rounded-xl px-1 py-2 text-center transition-colors sm:px-4 ${
               activeTab === 2 ? "text-white" : "hover:text-slate-950"
             }`}
             href="/Tracking"
           >
-            Tracking
+            Track a parcel
           </Link>
         </div>
 
         <div className="md:justify-self-end">
-          <AccountControls isDashboard={isDashboard} />
+          <AccountControls darkRegisterButton={activeTab >= 0} />
         </div>
       </nav>
     </header>

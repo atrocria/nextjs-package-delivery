@@ -474,7 +474,7 @@ export default function Home() {
     e.preventDefault();
     const trackingNumber = tracking.trim().toUpperCase();
     if (trackingNumber) {
-      router.push(`/parcels/${encodeURIComponent(trackingNumber)}`);
+      router.push(`/Tracking?tn=${encodeURIComponent(trackingNumber)}`);
     }
   }
 
