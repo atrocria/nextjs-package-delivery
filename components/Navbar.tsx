@@ -23,6 +23,7 @@ export default function Navbar() {
     return () => { active = false; };
   }, [pathname]);
   const isDashboard = pathname === "/dashboard" || pathname === "/parcels";
+  const isPayments = pathname === "/payments";
   const isCourier = role === "DELIVERY";
   const activeTab =
     pathname === "/dashboard" || pathname === "/parcels"
@@ -95,7 +96,18 @@ export default function Navbar() {
           </Link>}
         </div>
 
-        <div className="md:justify-self-end">
+        <div className="flex items-center gap-2 md:justify-self-end">
+          <Link
+            aria-current={isPayments ? "page" : undefined}
+            className={`inline-flex rounded-full px-2 py-2 text-xs font-medium transition-colors sm:px-4 sm:text-sm ${
+              isPayments
+                ? "bg-[#090b14] text-white"
+                : "bg-[#d5d9db] text-[#41484c] hover:text-slate-950"
+            }`}
+            href="/payments"
+          >
+            Payments
+          </Link>
           <AccountControls darkRegisterButton={activeTab >= 0} />
           {roleError && <p role="alert" className="text-xs text-red-700">{roleError}</p>}
         </div>
