@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/models/database";
 import { parseAccountRole } from "@/models/account";
 import { parseParcelStatus } from "@/models/parcel";
+import { getCourierDeliveries } from "@/server/data/courier";
 
 type Client = SupabaseClient<Database>;
 
@@ -16,6 +17,10 @@ export async function getRole(client: Client, userId: string) {
 
 export async function getDashboard(client: Client, userId: string) {
   const role = await getRole(client, userId);
+  if (role === "DELIVERY") {
+    const { parcels } = await getCourierDeliveries(client, userId);
+    return { role, parcels, profiles: [], couriers: [] };
+  }
   const { data, error } = await client.from("parcels")
     .select("parcel_id, tracking_number, current_status, recipient_name, pickup_address, delivery_address, customer_id, created_at")
     .order("created_at", { ascending: false });
@@ -25,7 +30,7 @@ export async function getDashboard(client: Client, userId: string) {
 
   const [profilesResult, courierResult] = await Promise.all([
     client.from("profiles").select("user_id, full_name, role").order("created_at", { ascending: true }),
-    client.from("courier_personnel").select("user_id, full_name, staff_number").order("full_name"),
+    client.from("courier_personnel").select("user_id, full_name, staff_number, availability, vehicle_type").order("full_name"),
   ]);
   if (profilesResult.error) throw new Error(profilesResult.error.message);
   if (courierResult.error) throw new Error(courierResult.error.message);
@@ -37,10 +42,25 @@ export async function getDashboard(client: Client, userId: string) {
   };
 }
 
+export async function getParcelList(client: Client, userId: string) {
+  const role = await getRole(client, userId);
+  if (role === "DELIVERY") {
+    const { parcels } = await getCourierDeliveries(client, userId);
+    return { role, parcels };
+  }
+  let query = client.from("parcels")
+    .select("parcel_id, tracking_number, current_status, recipient_name, pickup_address, delivery_address, customer_id, created_at")
+    .order("created_at", { ascending: false });
+  if (role === "CUSTOMER") query = query.eq("customer_id", userId);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return { role, parcels: data.map((parcel) => ({ ...parcel, current_status: parseParcelStatus(parcel.current_status) })) };
+}
+
 export async function getParcel(client: Client, userId: string, trackingNumber: string) {
   const role = await getRole(client, userId);
   const { data, error } = await client.from("parcels")
-    .select("parcel_id, tracking_number, customer_id, recipient_name, recipient_phone, pickup_address, delivery_address, description, weight, current_status, created_at, preferred_delivery_date, preferred_delivery_time, payment_preference")
+    .select("parcel_id, tracking_number, customer_id, recipient_name, recipient_phone, pickup_address, delivery_address, pickup_latitude, pickup_longitude, delivery_latitude, delivery_longitude, description, weight, current_status, created_at, preferred_delivery_date, preferred_delivery_time, payment_preference")
     .eq("tracking_number", trackingNumber.toUpperCase()).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return { role, parcel: null, events: [] };
@@ -80,5 +100,15 @@ export async function assignDeliveryRecord(client: Client, args: Functions["assi
 
 export async function updateDeliveryRecord(client: Client, args: Functions["record_delivery_status"]["Args"]) {
   const { error } = await client.rpc("record_delivery_status", args);
+  if (error) throw new Error(error.message);
+}
+
+export async function confirmParcelReceivedRecord(client: Client, trackingNumber: string) {
+  const { error } = await client.rpc("confirm_parcel_received", { p_tracking_number: trackingNumber });
+  if (error) throw new Error(error.message);
+}
+
+export async function cancelCustomerParcelRecord(client: Client, trackingNumber: string) {
+  const { error } = await client.rpc("cancel_customer_parcel", { p_tracking_number: trackingNumber });
   if (error) throw new Error(error.message);
 }

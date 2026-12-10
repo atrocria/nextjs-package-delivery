@@ -474,7 +474,7 @@ export default function Home() {
     e.preventDefault();
     const trackingNumber = tracking.trim().toUpperCase();
     if (trackingNumber) {
-      router.push(`/parcels/${encodeURIComponent(trackingNumber)}`);
+      router.push(`/Tracking?tn=${encodeURIComponent(trackingNumber)}`);
     }
   }
 
@@ -1213,7 +1213,8 @@ export default function Home() {
           text-decoration: none;
           color: inherit;
         }
-        a.nav-dashboard {
+        a.nav-dashboard,
+        a.profile-settings-link {
           color: white;
         }
         button,

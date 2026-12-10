@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, MapPin, Minus, Package, Plus } from "lucide-react";
-import { parseSavedDraft, validateShippingPreferences, type MapLocation, type SavedDraft, type ShippingDetails } from "@/models/shipping";
-import { parseParcelWeight } from "@/models/validation";
-import { loadShippingDraft, registerShipping, saveShipping, updateShipping } from "@/server/actions/shipping";
+import { ArrowLeft, ArrowRight, Check, Info, MapPin, Minus, Package, Plus, RotateCcw, X } from "lucide-react";
+import ParcelConfirmation from "@/components/ParcelConfirmation";
+import { parseSavedDraft, type MapLocation, type SavedDraft, type ShippingDetails } from "@/models/shipping";
+import { validateShippingParcel } from "@/models/validation";
+import { loadCurrentAccount } from "@/server/actions/auth";
+import { quoteShipping, checkShippingSession, registerShipping, validateShipping } from "@/server/actions/shipping";
 
 const STORAGE_KEY = "plop-shipping-draft";
 const steps = ["What & where", "When", "Checks & pay"];
@@ -23,16 +25,34 @@ const initialDetails: ShippingDetails = {
   mapPins: { from: null, to: null },
 };
 
-function PannableMapTiles({
-  panOffset,
-  zoom,
-}: {
-  panOffset: { x: number; y: number };
-  zoom: number;
-}) {
+const TILE_SIZE = 256;
+const MIN_ZOOM = 10;
+const MAX_ZOOM = 18;
+const ZOOM_DURATION_MS = 260;
+const WHEEL_STEP_INTERVAL_MS = 160;
+const BASE_LOCATION = { latitude: 3.139, longitude: 101.6869 };
+
+type MapView = { x: number; y: number; zoom: number };
+
+function toWorld(location: MapLocation) {
+  const latRad = (location.latitude * Math.PI) / 180;
+  return {
+    x: (location.longitude + 180) / 360,
+    y: (1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2,
+  };
+}
+
+const INITIAL_VIEW: MapView = { ...toWorld(BASE_LOCATION), zoom: 12 };
+
+function easeOutCubic(t: number) {
+  return 1 - (1 - t) ** 3;
+}
+
+function PannableMapTiles({ view, tileZoom }: { view: MapView; tileZoom: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
+  const [loadedTiles, setLoadedTiles] = useState(0);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -70,62 +90,47 @@ function PannableMapTiles({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const tileSize = 256;
-    const baseLat = 3.139;
-    const baseLng = 101.6869;
-    const latRad = (baseLat * Math.PI) / 180;
-    const worldTiles = 2 ** zoom;
-    const centerTileX = ((baseLng + 180) / 360) * worldTiles;
-    const centerTileY =
-      ((1 -
-        Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) /
-        2) *
-      worldTiles;
-    const centerPixelX = centerTileX * tileSize - panOffset.x;
-    const centerPixelY = centerTileY * tileSize - panOffset.y;
-    const minPixelX = centerPixelX - dimensions.width / 2;
-    const minPixelY = centerPixelY - dimensions.height / 2;
-    const minTileX = Math.floor(minPixelX / tileSize);
-    const maxTileX = Math.floor((minPixelX + dimensions.width) / tileSize);
-    const minTileY = Math.floor(minPixelY / tileSize);
-    const maxTileY = Math.floor((minPixelY + dimensions.height) / tileSize);
+    // Tiles are fetched only for the target zoom level and scaled while the zoom eases.
+    const scale = 2 ** (view.zoom - tileZoom);
+    const scaledTile = TILE_SIZE * scale;
+    const worldTiles = 2 ** tileZoom;
+    const minPixelX = view.x * worldTiles * TILE_SIZE - dimensions.width / 2 / scale;
+    const minPixelY = view.y * worldTiles * TILE_SIZE - dimensions.height / 2 / scale;
+    const minTileX = Math.floor(minPixelX / TILE_SIZE);
+    const maxTileX = Math.floor((minPixelX + dimensions.width / scale) / TILE_SIZE);
+    const minTileY = Math.max(0, Math.floor(minPixelY / TILE_SIZE));
+    const maxTileY = Math.min(worldTiles - 1, Math.floor((minPixelY + dimensions.height / scale) / TILE_SIZE));
 
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     ctx.clearRect(0, 0, dimensions.width, dimensions.height);
 
     for (let tileX = minTileX; tileX <= maxTileX; tileX += 1) {
       for (let tileY = minTileY; tileY <= maxTileY; tileY += 1) {
-        const x = tileX * tileSize - minPixelX;
-        const y = tileY * tileSize - minPixelY;
-        const key = `${zoom}_${tileX}_${tileY}`;
+        const x = (tileX * TILE_SIZE - minPixelX) * scale;
+        const y = (tileY * TILE_SIZE - minPixelY) * scale;
+        const wrappedX = ((tileX % worldTiles) + worldTiles) % worldTiles;
+        const key = `${tileZoom}_${wrappedX}_${tileY}`;
         let image = cacheRef.current.get(key);
 
         if (!image) {
           image = new Image();
           image.crossOrigin = "anonymous";
-          image.src = `https://tile.openstreetmap.org/${zoom}/${tileX}/${tileY}.png`;
-          image.onload = () => {
-            const currentCanvas = canvasRef.current;
-            const currentContext = currentCanvas?.getContext("2d");
-            if (currentCanvas && currentContext) {
-              currentContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-              currentContext.drawImage(image!, x, y, tileSize, tileSize);
-            }
-          };
+          image.src = `https://tile.openstreetmap.org/${tileZoom}/${wrappedX}/${tileY}.png`;
+          image.onload = () => setLoadedTiles((count) => count + 1);
           cacheRef.current.set(key, image);
         }
 
         if (image.complete && image.naturalWidth > 0) {
-          ctx.drawImage(image, x, y, tileSize, tileSize);
+          ctx.drawImage(image, x, y, scaledTile + 0.5, scaledTile + 0.5);
         } else {
           ctx.fillStyle = "#e8e0d8";
-          ctx.fillRect(x, y, tileSize, tileSize);
+          ctx.fillRect(x, y, scaledTile, scaledTile);
           ctx.strokeStyle = "#ded5cb";
-          ctx.strokeRect(x, y, tileSize, tileSize);
+          ctx.strokeRect(x, y, scaledTile, scaledTile);
         }
       }
     }
-  }, [dimensions, panOffset.x, panOffset.y, zoom]);
+  }, [dimensions, view.x, view.y, view.zoom, tileZoom, loadedTiles]);
 
   return <canvas ref={canvasRef} className="shipping-map-canvas" aria-hidden="true" />;
 }
@@ -170,10 +175,67 @@ function DeliveryMap({
   } | null>(null);
   const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
   const [cursorVisible, setCursorVisible] = useState(false);
-  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [mapSize, setMapSize] = useState({ width: 0, height: 0 });
   const [isPanning, setIsPanning] = useState(false);
-  const [zoom, setZoom] = useState(12);
+  const [showHint, setShowHint] = useState(true);
+  const [view, setView] = useState<MapView>(INITIAL_VIEW);
+  const [targetZoom, setTargetZoom] = useState(INITIAL_VIEW.zoom);
+  const viewRef = useRef(view);
+  const targetZoomRef = useRef(targetZoom);
+  const animationRef = useRef<number | null>(null);
+  const lastWheelRef = useRef(0);
+
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+
+  useEffect(() => () => {
+    if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
+  }, []);
+
+  const stopZoomAnimation = useCallback(() => {
+    if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
+    animationRef.current = null;
+    const settled = Math.round(viewRef.current.zoom);
+    targetZoomRef.current = settled;
+    setTargetZoom(settled);
+  }, []);
+
+  // Eases the zoom while keeping the world point under the anchor fixed on screen.
+  const zoomTo = useCallback((nextZoom: number, anchor?: { x: number; y: number }) => {
+    const target = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextZoom));
+    if (target === targetZoomRef.current) return;
+    targetZoomRef.current = target;
+    setTargetZoom(target);
+    if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
+
+    const start = viewRef.current;
+    const offset = anchor ?? { x: 0, y: 0 };
+    const startScale = TILE_SIZE * 2 ** start.zoom;
+    const anchorWorld = {
+      x: start.x + offset.x / startScale,
+      y: start.y + offset.y / startScale,
+    };
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / ZOOM_DURATION_MS);
+      const zoom = start.zoom + (target - start.zoom) * easeOutCubic(progress);
+      const scale = TILE_SIZE * 2 ** zoom;
+      setView({
+        zoom,
+        x: anchorWorld.x - offset.x / scale,
+        y: anchorWorld.y - offset.y / scale,
+      });
+      animationRef.current = progress < 1 ? requestAnimationFrame(step) : null;
+    };
+    animationRef.current = requestAnimationFrame(step);
+  }, []);
+
+  const tileZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(targetZoom)));
+  const zoom = view.zoom;
+  const isMaxZoom = targetZoom >= MAX_ZOOM;
+  const isMinZoom = targetZoom <= MIN_ZOOM;
 
   useEffect(() => {
     const map = mapRef.current;
@@ -193,11 +255,12 @@ function DeliveryMap({
     (event: React.PointerEvent<HTMLDivElement>) => {
       if (event.button !== 0) return;
       const activeElementId = document.activeElement?.id;
+      stopZoomAnimation();
       dragStartRef.current = {
         clientX: event.clientX,
         clientY: event.clientY,
-        startPanX: panOffset.x,
-        startPanY: panOffset.y,
+        startPanX: viewRef.current.x,
+        startPanY: viewRef.current.y,
         moved: false,
         focusedAddress:
           activeElementId === "from-address"
@@ -209,7 +272,7 @@ function DeliveryMap({
       setIsPanning(true);
       event.currentTarget.setPointerCapture(event.pointerId);
     },
-    [panOffset],
+    [stopZoomAnimation],
   );
 
   const handlePointerMove = useCallback(
@@ -221,11 +284,15 @@ function DeliveryMap({
       const deltaY = event.clientY - dragStartRef.current.clientY;
       if (Math.abs(deltaX) > 3 || Math.abs(deltaY) > 3) {
         dragStartRef.current.moved = true;
+        setShowHint(false);
       }
-      setPanOffset({
-        x: dragStartRef.current.startPanX + deltaX,
-        y: dragStartRef.current.startPanY + deltaY,
-      });
+      const scale = TILE_SIZE * 2 ** viewRef.current.zoom;
+      const { startPanX, startPanY } = dragStartRef.current;
+      setView((current) => ({
+        ...current,
+        x: startPanX - deltaX / scale,
+        y: startPanY - deltaY / scale,
+      }));
     },
     [],
   );
@@ -240,22 +307,10 @@ function DeliveryMap({
     const map = mapRef.current;
     if (!moved && map) {
       const rect = map.getBoundingClientRect();
-      const worldSize = 256 * 2 ** zoom;
-      const baseLatitudeRadians = (3.139 * Math.PI) / 180;
-      const centerWorldX = ((101.6869 + 180) / 360) * worldSize - panOffset.x;
-      const centerWorldY =
-        ((1 -
-          Math.log(
-            Math.tan(baseLatitudeRadians) + 1 / Math.cos(baseLatitudeRadians),
-          ) /
-            Math.PI) /
-          2) *
-          worldSize -
-        panOffset.y;
-      const worldX =
-        centerWorldX + event.clientX - rect.left - rect.width / 2;
-      const worldY =
-        centerWorldY + event.clientY - rect.top - rect.height / 2;
+      const current = viewRef.current;
+      const worldSize = TILE_SIZE * 2 ** current.zoom;
+      const worldX = current.x * worldSize + event.clientX - rect.left - rect.width / 2;
+      const worldY = current.y * worldSize + event.clientY - rect.top - rect.height / 2;
       const boundedWorldY = Math.max(0, Math.min(worldSize, worldY));
       const rawLongitude = (worldX / worldSize) * 360 - 180;
       const longitude = (((rawLongitude + 180) % 360) + 360) % 360 - 180;
@@ -268,35 +323,15 @@ function DeliveryMap({
 
       onMapPinChange({ latitude, longitude }, focusedAddress);
     }
-  }, [onMapPinChange, panOffset, zoom]);
+  }, [onMapPinChange]);
 
   const projectLocation = (location: MapLocation) => {
-    const worldSize = 256 * 2 ** zoom;
-    const baseLatitudeRadians = (3.139 * Math.PI) / 180;
-    const centerWorldX = ((101.6869 + 180) / 360) * worldSize - panOffset.x;
-    const centerWorldY =
-      ((1 -
-        Math.log(
-          Math.tan(baseLatitudeRadians) + 1 / Math.cos(baseLatitudeRadians),
-        ) /
-          Math.PI) /
-        2) *
-        worldSize -
-      panOffset.y;
-    const locationLatitudeRadians = (location.latitude * Math.PI) / 180;
-    const locationWorldX = ((location.longitude + 180) / 360) * worldSize;
-    const locationWorldY =
-      ((1 -
-        Math.log(
-          Math.tan(locationLatitudeRadians) + 1 / Math.cos(locationLatitudeRadians),
-        ) /
-          Math.PI) /
-        2) *
-      worldSize;
+    const worldSize = TILE_SIZE * 2 ** zoom;
+    const point = toWorld(location);
 
     return {
-      left: `${((locationWorldX - centerWorldX + mapSize.width / 2) / mapSize.width) * 100}%`,
-      top: `${((locationWorldY - centerWorldY + mapSize.height / 2) / mapSize.height) * 100}%`,
+      left: `${(((point.x - view.x) * worldSize + mapSize.width / 2) / mapSize.width) * 100}%`,
+      top: `${(((point.y - view.y) * worldSize + mapSize.height / 2) / mapSize.height) * 100}%`,
     };
   };
 
@@ -304,15 +339,20 @@ function DeliveryMap({
     <div
       ref={mapRef}
       className={`shipping-map${isPanning ? " is-panning" : ""}`}
-      data-zoom={zoom}
+      data-zoom={targetZoom}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onWheel={(event) => {
-        setZoom((currentZoom) =>
-          Math.max(10, Math.min(18, currentZoom + (event.deltaY < 0 ? 1 : -1))),
-        );
+        const now = performance.now();
+        if (now - lastWheelRef.current < WHEEL_STEP_INTERVAL_MS) return;
+        lastWheelRef.current = now;
+        const rect = event.currentTarget.getBoundingClientRect();
+        zoomTo(targetZoomRef.current + (event.deltaY < 0 ? 1 : -1), {
+          x: event.clientX - rect.left - rect.width / 2,
+          y: event.clientY - rect.top - rect.height / 2,
+        });
       }}
       onPointerEnter={(event) => {
         setCursorPos({ x: event.clientX, y: event.clientY });
@@ -325,7 +365,7 @@ function DeliveryMap({
       }}
       aria-label="Interactive map; drag to pan and click to mark a location"
     >
-      <PannableMapTiles panOffset={panOffset} zoom={zoom} />
+      <PannableMapTiles view={view} tileZoom={tileZoom} />
       <div className="map-gradient" />
       {(["from", "to"] as const).map((label) => {
         const location = mapPins[label];
@@ -342,10 +382,12 @@ function DeliveryMap({
           </div>
         );
       })}
-      <div className="map-hint">
-        <span>Drag to pan · Click to set From and To</span>
-        <small>Map marks are coordinates; add street details in each field.</small>
-      </div>
+      {showHint && (
+        <div className="map-hint">
+          <span>Drag to pan · Click to set From and To</span>
+          <small>Clicking replaces the selected address with coordinates; add street details afterward.</small>
+        </div>
+      )}
       <div className="map-attribution">
         <a
           href="https://www.openstreetmap.org/copyright"
@@ -365,16 +407,16 @@ function DeliveryMap({
         <button
           type="button"
           aria-label="Zoom in"
-          disabled={zoom >= 18}
-          onClick={() => setZoom((currentZoom) => Math.min(18, currentZoom + 1))}
+          disabled={isMaxZoom}
+          onClick={() => zoomTo(targetZoomRef.current + 1)}
         >
           <Plus size={17} />
         </button>
         <button
           type="button"
           aria-label="Zoom out"
-          disabled={zoom <= 10}
-          onClick={() => setZoom((currentZoom) => Math.max(10, currentZoom - 1))}
+          disabled={isMinZoom}
+          onClick={() => zoomTo(targetZoomRef.current - 1)}
         >
           <Minus size={17} />
         </button>
@@ -388,6 +430,20 @@ function DeliveryMap({
   );
 }
 
+function LabelTip({ label, tip }: { label: string; tip?: string }) {
+  const tipId = `tip-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  if (!tip) return <span>{label}</span>;
+  return (
+    <span className="shipping-label-tip">
+      {label}
+      <span className="shipping-info" tabIndex={0} aria-describedby={tipId}>
+        <Info size={13} />
+        <span id={tipId} role="tooltip" className="shipping-reset-tip shipping-info-tip">{tip}</span>
+      </span>
+    </span>
+  );
+}
+
 function FormField({
   label,
   value,
@@ -397,29 +453,62 @@ function FormField({
   required = true,
   min,
   inputId,
+  hint,
+  tip,
+  onClear,
+  inputMode,
+  maxLength,
+  max,
+  step,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  onClear?: () => void;
   placeholder?: string;
   type?: string;
   required?: boolean;
   min?: string;
   inputId?: string;
+  hint?: string;
+  tip?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+  maxLength?: number;
+  max?: string;
+  step?: string;
 }) {
   const id = inputId ?? label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return (
     <label className="shipping-field" htmlFor={id}>
-      <span>{label}</span>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        required={required}
-        min={min}
-      />
+      <LabelTip label={label} tip={tip} />
+      <span className="shipping-input-wrap">
+        <input
+          id={id}
+          type={type}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          required={required}
+          min={min}
+          max={max}
+          step={step}
+          maxLength={maxLength}
+          inputMode={inputMode}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+        />
+        {onClear && value && (
+          <button
+            type="button"
+            className="shipping-input-clear"
+            aria-label={`Clear ${label.toLowerCase()} address`}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={onClear}
+          >
+            <X size={14} />
+          </button>
+        )}
+      </span>
+      {hint && <small id={`${id}-hint`} className="shipping-field-hint">{hint}</small>}
     </label>
   );
 }
@@ -427,12 +516,41 @@ function FormField({
 export default function DeliveryPage() {
   const router = useRouter();
   const [details, setDetails] = useState(initialDetails);
-  const [draftId, setDraftId] = useState("");
   const [currentStep, setCurrentStep] = useState(0);
   const [isReady, setIsReady] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [registeredTracking, setRegisteredTracking] = useState("");
+  const [deliveryFee, setDeliveryFee] = useState<number | null>(null);
+  const [mapKey, setMapKey] = useState(0);
+  const latestDraft = useRef<SavedDraft>({ currentStep, details });
+  const sessionCheckInProgress = useRef(false);
+
+  useEffect(() => {
+    latestDraft.current = { currentStep, details };
+  }, [currentStep, details]);
+
+  const redirectToLogin = useCallback((resetStep = false) => {
+    const savedDraft = latestDraft.current;
+    const nextDraft = resetStep
+      ? { ...savedDraft, currentStep: 0 }
+      : savedDraft;
+
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(nextDraft));
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Unable to keep this shipment in the current session.",
+      );
+      return;
+    }
+
+    if (resetStep) {
+      latestDraft.current = nextDraft;
+      setCurrentStep(0);
+    }
+    router.replace(`/login?next=${encodeURIComponent("/shipping")}`);
+  }, [router]);
 
   const updateDetail = useCallback(
     <K extends keyof ShippingDetails>(field: K, value: ShippingDetails[K]) => {
@@ -440,6 +558,28 @@ export default function DeliveryPage() {
     },
     [],
   );
+
+  const clearPoint = useCallback((point: "from" | "to") => {
+    setDetails((current) => ({
+      ...current,
+      [point === "from" ? "pickupAddress" : "deliveryAddress"]: "",
+      mapPins: { ...current.mapPins, [point]: null },
+    }));
+  }, []);
+
+  function resetAll() {
+    setErrorMessage("");
+    try {
+      sessionStorage.removeItem(STORAGE_KEY);
+      setDetails(initialDetails);
+      setCurrentStep(0);
+      setDeliveryFee(null);
+      setRegisteredTracking("");
+      setMapKey((key) => key + 1);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Unable to reset the shipment.");
+    }
+  }
 
   const handleMapSelection = useCallback(
     (
@@ -452,7 +592,7 @@ export default function DeliveryPage() {
             ? "from"
             : focusedAddress === "deliveryAddress"
               ? "to"
-              : current.mapPins.from || current.mapPins.to
+              : current.mapPins.from
                 ? "to"
                 : "from";
         const addressField =
@@ -473,21 +613,35 @@ export default function DeliveryPage() {
 
     async function restoreDraft() {
       try {
+        const sessionResult = await checkShippingSession();
+        if (!sessionResult.ok) throw new Error(sessionResult.error);
+        const { authenticated, isCustomer } = sessionResult.data;
+        if (authenticated && !isCustomer) {
+          if (active) {
+            setDetails(initialDetails);
+            setCurrentStep(0);
+            setErrorMessage("Only customer accounts can continue with shipping.");
+          }
+          sessionStorage.removeItem(STORAGE_KEY);
+          return;
+        }
+
         const storedDraft = sessionStorage.getItem(STORAGE_KEY);
         if (storedDraft) {
           const parsed = parseSavedDraft(JSON.parse(storedDraft));
           if (active) {
             setDetails(parsed.details);
-            setDraftId(parsed.id);
-            setCurrentStep(Math.min(parsed.currentStep, 2));
+            setCurrentStep(isCustomer ? Math.min(parsed.currentStep, 2) : 0);
           }
-        } else {
-          const result = await loadShippingDraft();
-          if (!result.ok) throw new Error(result.error);
-          if (result.data && active) {
-            setDetails(result.data.details);
-            setDraftId(result.data.id);
-            setCurrentStep(Math.min(Math.max(result.data.currentStep, 0), 2));
+        }
+
+        if (isCustomer) {
+          const account = await loadCurrentAccount();
+          const profileAddress = account.ok ? account.data?.profile.address?.trim() : "";
+          if (profileAddress && active) {
+            setDetails((current) =>
+              current.pickupAddress.trim() ? current : { ...current, pickupAddress: profileAddress },
+            );
           }
         }
       } catch (error) {
@@ -508,18 +662,91 @@ export default function DeliveryPage() {
   }, []);
 
   useEffect(() => {
-    if (!isReady) return;
+    if (!isReady || currentStep === 0 || registeredTracking) return;
+    let active = true;
+
+    async function verifySession() {
+      if (sessionCheckInProgress.current) return;
+      sessionCheckInProgress.current = true;
+      try {
+        const result = await checkShippingSession();
+        if (!active) return;
+        if (!result.ok) {
+          setErrorMessage(`Unable to verify your sign-in: ${result.error}`);
+          return;
+        }
+        if (!result.data.authenticated) {
+          redirectToLogin(true);
+          return;
+        }
+        if (!result.data.isCustomer) {
+          latestDraft.current = { currentStep: 0, details: initialDetails };
+          setDetails(initialDetails);
+          setCurrentStep(0);
+          setErrorMessage("Only customer accounts can continue with shipping.");
+          sessionStorage.removeItem(STORAGE_KEY);
+        }
+      } catch (error) {
+        if (active) {
+          setErrorMessage(
+            error instanceof Error ? `Unable to verify your sign-in: ${error.message}` : "Unable to verify your sign-in.",
+          );
+        }
+      } finally {
+        sessionCheckInProgress.current = false;
+      }
+    }
+
+    function checkWhenVisible() {
+      if (document.visibilityState === "visible") void verifySession();
+    }
+
+    const interval = window.setInterval(() => void verifySession(), 30_000);
+    window.addEventListener("focus", checkWhenVisible);
+    document.addEventListener("visibilitychange", checkWhenVisible);
+    void verifySession();
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", checkWhenVisible);
+      document.removeEventListener("visibilitychange", checkWhenVisible);
+    };
+  }, [currentStep, isReady, redirectToLogin, registeredTracking]);
+
+  useEffect(() => {
+    if (!isReady || registeredTracking) return;
     try {
       sessionStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ id: draftId, currentStep, details } satisfies SavedDraft),
+        JSON.stringify({ currentStep, details } satisfies SavedDraft),
       );
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "Unable to keep this shipment in the current session.",
       );
     }
-  }, [currentStep, details, draftId, isReady]);
+  }, [currentStep, details, isReady, registeredTracking]);
+
+  useEffect(() => {
+    if (!isReady || currentStep !== 2) return;
+    let active = true;
+    setDeliveryFee(null);
+    quoteShipping(details)
+      .then((result) => {
+        if (!active) return;
+        if (result.ok) setDeliveryFee(result.data);
+        else setErrorMessage(result.error);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setErrorMessage(error instanceof Error ? error.message : "Unable to calculate the delivery fee.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentStep, details, isReady]);
 
   async function saveAndContinue() {
     setErrorMessage("");
@@ -540,9 +767,9 @@ export default function DeliveryPage() {
 
     if (currentStep === 0) {
       try {
-        parseParcelWeight(details.weight);
+        validateShippingParcel(details);
       } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : "Enter a valid parcel weight.");
+        setErrorMessage(error instanceof Error ? error.message : "Check the parcel details.");
         return;
       }
     }
@@ -558,16 +785,13 @@ export default function DeliveryPage() {
 
     setIsSaving(true);
     try {
-      const id = draftId || crypto.randomUUID();
       const nextStep = currentStep + 1;
-      const result = await saveShipping(id, nextStep, details);
+      const result = await validateShipping(nextStep, details);
       if (!result.ok && result.code === "AUTH_REQUIRED") {
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ id: draftId, currentStep, details } satisfies SavedDraft));
-        router.push("/login?next=%2Fshipping");
+        redirectToLogin();
         return;
       }
       if (!result.ok) throw new Error(result.error);
-      setDraftId(id);
       setCurrentStep(nextStep);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Unable to save your shipment draft.");
@@ -580,33 +804,18 @@ export default function DeliveryPage() {
     setErrorMessage("");
     setIsSaving(true);
     try {
-      validateShippingPreferences(details);
-      if (details.deliveryDate < minimumDate) throw new Error("Choose today or a future date.");
       const result = await registerShipping(details);
       if (!result.ok && result.code === "AUTH_REQUIRED") {
-        sessionStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({ id: draftId, currentStep, details } satisfies SavedDraft),
-        );
-        router.push("/login?next=%2Fshipping");
+        redirectToLogin();
         return;
       }
       if (!result.ok) throw new Error(result.error);
       setRegisteredTracking(result.data);
-      if (draftId) {
-        const draftResult = await saveShipping(draftId, 3, details);
-        if (!draftResult.ok) {
-          setErrorMessage(`Parcel registered, but the draft could not be closed: ${draftResult.error} Open the tracking record below; do not register it again.`);
-          return;
-        }
-      }
       try {
         sessionStorage.removeItem(STORAGE_KEY);
       } catch {
-        setErrorMessage("Parcel registered, but the local draft could not be cleared. Open the tracking record below.");
-        return;
+        setErrorMessage("Parcel registered, but the local draft could not be cleared.");
       }
-      router.push(`/parcels/${encodeURIComponent(result.data)}`);
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "Unable to register your parcel.",
@@ -616,27 +825,19 @@ export default function DeliveryPage() {
     }
   }
 
-  async function goBack() {
+  function goBack() {
     setErrorMessage("");
     if (currentStep === 0) return;
-    setIsSaving(true);
-    try {
-      const previousStep = currentStep - 1;
-      if (draftId) {
-        const result = await updateShipping(draftId, previousStep, details);
-        if (!result.ok) throw new Error(result.error);
-      }
-      setCurrentStep(previousStep);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to update your saved shipment.");
-    } finally {
-      setIsSaving(false);
-    }
+    setCurrentStep(currentStep - 1);
   }
 
   const minimumDate = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
     .toISOString()
     .slice(0, 10);
+
+  if (registeredTracking) {
+    return <ParcelConfirmation kind="registered" trackingNumber={registeredTracking} notice={errorMessage} onShipAnother={resetAll} />;
+  }
 
   return (
     <>
@@ -793,6 +994,48 @@ export default function DeliveryPage() {
         .shipping-route-fields .shipping-field { gap: 6px; font: 600 19px/1.1 "Fredoka", sans-serif; color: #292923; }
         .shipping-route-fields .shipping-field input { height: 48px; border-radius: 13px; padding: 11px 12px; font: 500 13px "DM Sans", sans-serif; }
         .shipping-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+        .shipping-input-wrap { position: relative; display: block; }
+        .shipping-input-wrap input { width: 100%; box-sizing: border-box; }
+        .shipping-input-clear {
+          position: absolute; top: 50%; right: 8px; transform: translateY(-50%);
+          display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
+          border: 0; border-radius: 50%; background: #e3e0d9; color: #5f5a50; cursor: pointer;
+        }
+        .shipping-input-clear:hover { background: #d4d0c7; color: #292923; }
+        .shipping-route-fields .shipping-input-wrap input { padding-right: 38px; }
+        .shipping-reset {
+          position: relative; justify-self: end; display: grid; place-items: center;
+          width: 42px; height: 42px; border: 0; border-radius: 13px; cursor: pointer; color: #5f5a50;
+          background: linear-gradient(145deg, rgba(224,225,225,.72), rgba(190,193,194,.38));
+          box-shadow: 0 3px 12px rgba(74,54,34,.045), inset 0 1px 0 rgba(255,255,255,.72);
+          transition: transform .2s, color .2s;
+        }
+        @media (hover: hover) {
+          .shipping-reset:hover:not(:disabled) { color: #292923; transform: rotate(-30deg); }
+          .shipping-reset:hover .shipping-reset-tip { opacity: 1; transform: none; }
+        }
+        .shipping-reset:disabled { opacity: .5; cursor: not-allowed; }
+        .shipping-reset-tip {
+          position: absolute; top: calc(100% + 8px); right: 0; z-index: 20;
+          padding: 7px 12px; border-radius: 10px; background: #0b0b0b; color: #fff;
+          font: 600 12px/1 "DM Sans", sans-serif; white-space: nowrap; pointer-events: none;
+          box-shadow: 0 8px 24px rgba(0,0,0,.28);
+          opacity: 0; transform: translateY(-4px) scale(.96); transform-origin: top right;
+          transition: opacity .15s ease, transform .15s ease;
+        }
+        .shipping-reset-tip::before {
+          content: ""; position: absolute; top: -4px; right: 16px; width: 8px; height: 8px;
+          background: inherit; transform: rotate(45deg);
+        }
+        .shipping-reset:focus-visible .shipping-reset-tip { opacity: 1; transform: none; }
+        @media (max-width: 520px) { .shipping-reset-tip { font-size: 11px; padding: 6px 10px; } }
+        .shipping-label-tip { display: inline-flex; align-items: center; gap: 5px; }
+        .shipping-info { position: relative; display: inline-grid; place-items: center; color: #9a9488; cursor: help; border-radius: 50%; outline-offset: 2px; }
+        .shipping-info:hover, .shipping-info:focus-visible { color: #292923; }
+        .shipping-info-tip { right: auto; left: -4px; top: calc(100% + 8px); width: max-content; max-width: min(220px, 60vw); white-space: normal; line-height: 1.35; font-weight: 500; text-transform: none; letter-spacing: 0; transform-origin: top left; }
+        .shipping-info-tip::before { right: auto; left: 8px; }
+        .shipping-info:hover .shipping-info-tip, .shipping-info:focus-visible .shipping-info-tip { opacity: 1; transform: none; }
+        .shipping-field-hint { color: #8d877c; font-size: 10px; font-weight: 500; }
         .shipping-field { display: flex; min-width: 0; flex-direction: column; gap: 5px; color: #655f55; font-size: 11px; font-weight: 700; }
         .shipping-field input, .shipping-field textarea, .shipping-field select {
           width: 100%; height: 42px; box-sizing: border-box; border: 1px solid #e8e2d9;
@@ -936,7 +1179,17 @@ export default function DeliveryPage() {
               ))}
             </nav>
 
-            <span />
+            <button
+              type="button"
+              className="shipping-reset"
+              onClick={resetAll}
+              disabled={isSaving || Boolean(registeredTracking)}
+              aria-label="Reset"
+              aria-describedby="shipping-reset-tip"
+            >
+              <RotateCcw size={18} />
+              <span id="shipping-reset-tip" role="tooltip" className="shipping-reset-tip">Reset</span>
+            </button>
           </header>
 
           <section className="shipping-card">
@@ -944,6 +1197,7 @@ export default function DeliveryPage() {
               <div className="shipping-what-where">
                 <div className="shipping-map-panel">
                   <DeliveryMap
+                    key={mapKey}
                     mapPins={details.mapPins}
                     onMapPinChange={handleMapSelection}
                   />
@@ -952,46 +1206,60 @@ export default function DeliveryPage() {
                   <div className="shipping-route-fields">
                     <FormField
                       label="From"
+                      tip="Where we collect the parcel. Click the map to drop a pin."
                       inputId="from-address"
                       value={details.pickupAddress}
                       onChange={(value) => updateDetail("pickupAddress", value)}
+                      onClear={() => clearPoint("from")}
                       placeholder="Pickup address"
                     />
                     <FormField
                       label="To"
+                      tip="Where we deliver the parcel. Must be inside our service area."
                       inputId="to-address"
                       value={details.deliveryAddress}
                       onChange={(value) => updateDetail("deliveryAddress", value)}
+                      onClear={() => clearPoint("to")}
                       placeholder="Delivery address"
                     />
                   </div>
                   <div className="shipping-fields">
                     <FormField
                       label="Parcel contents"
+                      tip="What's inside, in a few words."
                       value={details.description}
                       onChange={(value) => updateDetail("description", value)}
                       placeholder="e.g. Books, clothes"
                     />
                     <FormField
                       label="Weight (kg)"
+                      tip="Total parcel weight. Maximum 30 kg."
                       type="number"
-                      min="0.1"
+                      min="0.01"
+                      max="30"
+                      step="0.01"
+                      hint=">0kg & <=30kg"
                       value={details.weight}
                       onChange={(value) => updateDetail("weight", value)}
                       placeholder="e.g. 2"
                     />
                     <FormField
                       label="Recipient name"
+                      tip="Who will receive the parcel."
                       value={details.recipientName}
                       onChange={(value) => updateDetail("recipientName", value)}
                       placeholder="Full name"
                     />
                     <FormField
                       label="Recipient phone"
+                      tip="Our courier may call this number on delivery."
                       type="tel"
                       value={details.recipientPhone}
                       onChange={(value) => updateDetail("recipientPhone", value)}
-                      placeholder="+60"
+                      inputMode="numeric"
+                      maxLength={11}
+                      placeholder="01XXXXXXXXX"
+                      hint="11 digits, starting with 01"
                     />
                   </div>
                   <div className="shipping-input-actions">
@@ -1021,13 +1289,14 @@ export default function DeliveryPage() {
                 <div className="shipping-fields">
                   <FormField
                     label="Preferred date"
+                    tip="The day you'd like your parcel delivered. Today or later."
                     type="date"
                     min={minimumDate}
                     value={details.deliveryDate}
                     onChange={(value) => updateDetail("deliveryDate", value)}
                   />
                   <label className="shipping-field" htmlFor="delivery-time">
-                    <span>Preferred time</span>
+                    <LabelTip label="Preferred time" tip="Pick the window you'd like us to arrive. It's a preference, not a guarantee." />
                     <select
                       id="delivery-time"
                       required
@@ -1066,7 +1335,7 @@ export default function DeliveryPage() {
                 </div>
                 <div className="shipping-estimate">
                   <span>Estimated delivery fee<br /><small>Final price confirmed after parcel assessment</small></span>
-                  <strong>RM 12.00</strong>
+                  <strong>{deliveryFee === null ? "Calculating…" : `RM ${deliveryFee.toFixed(2)}`}</strong>
                 </div>
                 <p className="shipping-payment-label">Choose a payment preference</p>
                 <div className="shipping-payment-options">

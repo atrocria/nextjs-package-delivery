@@ -2,20 +2,38 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import AccountControls from "@/components/AccountControls";
+import { loadCurrentAccount } from "@/server/actions/auth";
+import type { AccountRole } from "@/utils/supabase/parcel-types";
 
 export default function Navbar() {
   const pathname = usePathname();
-  const isDashboard = pathname === "/dashboard";
+  const [role, setRole] = useState<AccountRole | null | undefined>(undefined);
+  const [roleError, setRoleError] = useState("");
+  useEffect(() => {
+    let active = true;
+    loadCurrentAccount().then((result) => {
+      if (!active) return;
+      if (result.ok) { setRole(result.data?.profile.role ?? null); setRoleError(""); }
+      else { setRoleError(result.error); setRole(null); }
+    }).catch((error: unknown) => {
+      if (active) { setRoleError(error instanceof Error ? error.message : "Unable to load navigation."); setRole(null); }
+    });
+    return () => { active = false; };
+  }, [pathname]);
+  const isDashboard = pathname === "/dashboard" || pathname === "/parcels";
+  const isPayments = pathname === "/payments";
+  const isCourier = role === "DELIVERY";
   const activeTab =
-    pathname === "/dashboard"
+    pathname === "/dashboard" || pathname === "/parcels"
       ? 0
       : pathname === "/shipping" || pathname.startsWith("/shipping/") || pathname === "/parcels/new"
         ? 1
-        : pathname === "/"
+        : pathname === "/Tracking" || pathname.startsWith("/Tracking/")
           ? 2
           : -1;
-  if (pathname === "/") {
+  if (pathname === "/" || pathname === "/delivery") {
     return null;
   }
 
@@ -36,47 +54,62 @@ export default function Navbar() {
           plop<span className="text-[#ff914d]">.</span>
         </Link>
 
-        <div className="relative order-last grid w-full grid-cols-3 rounded-2xl bg-[#d5d9db] p-1 text-sm font-medium text-[#41484c] md:order-none md:w-auto">
-          {activeTab >= 0 && (
+        <div className={`relative order-last grid w-full ${isCourier ? "grid-cols-2" : "grid-cols-3"} rounded-2xl bg-[#d5d9db] p-1 text-xs font-medium text-[#41484c] sm:text-sm md:order-none md:w-auto`}>
+          {role !== undefined && !isCourier && activeTab >= 0 && (
             <span
               aria-hidden="true"
               className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-xl bg-[#090b14] transition-transform duration-300 ease-in-out motion-reduce:transition-none"
               style={{ transform: `translateX(${activeTab * 100}%)` }}
             />
           )}
-          <Link
+          {role !== undefined && <Link
             aria-current={activeTab === 0 ? "page" : undefined}
-            className={`relative z-10 rounded-xl px-4 py-2 text-center transition-colors ${
-              activeTab === 0 ? "text-white" : "hover:text-slate-950"
+            className={`relative z-10 whitespace-nowrap rounded-xl px-1 py-2 text-center transition-colors sm:px-4 ${
+              activeTab === 0 ? (isCourier ? "bg-[#090b14] text-white" : "text-white") : "hover:text-slate-950"
             }`}
             href="/dashboard"
           >
             Dashboard
-          </Link>
+          </Link>}
 
-          <Link
+          {role !== undefined && (isCourier ? <Link
+            className="relative z-10 whitespace-nowrap rounded-xl px-1 py-2 text-center transition-colors hover:text-slate-950 sm:px-4"
+            href="/delivery"
+          >Deliveries</Link> : <Link
             aria-current={activeTab === 1 ? "page" : undefined}
-            className={`relative z-10 rounded-xl px-4 py-2 text-center transition-colors ${
+            className={`relative z-10 whitespace-nowrap rounded-xl px-1 py-2 text-center transition-colors sm:px-4 ${
               activeTab === 1 ? "text-white" : "hover:text-slate-950"
             }`}
             href="/shipping"
           >
-            Shipping
-          </Link>
+            Ship a parcel
+          </Link>)}
 
-          <Link
+          {role !== undefined && !isCourier && <Link
             aria-current={activeTab === 2 ? "page" : undefined}
-            className={`relative z-10 rounded-xl px-4 py-2 text-center transition-colors ${
+            className={`relative z-10 whitespace-nowrap rounded-xl px-1 py-2 text-center transition-colors sm:px-4 ${
               activeTab === 2 ? "text-white" : "hover:text-slate-950"
             }`}
             href="/Tracking"
           >
-            Tracking
-          </Link>
+            Track a parcel
+          </Link>}
         </div>
 
-        <div className="md:justify-self-end">
-          <AccountControls isDashboard={isDashboard} />
+        <div className="flex items-center gap-2 md:justify-self-end">
+          <Link
+            aria-current={isPayments ? "page" : undefined}
+            className={`inline-flex rounded-full px-2 py-2 text-xs font-medium transition-colors sm:px-4 sm:text-sm ${
+              isPayments
+                ? "bg-[#090b14] text-white"
+                : "bg-[#d5d9db] text-[#41484c] hover:text-slate-950"
+            }`}
+            href="/payments"
+          >
+            Payments
+          </Link>
+          <AccountControls darkRegisterButton={activeTab >= 0} />
+          {roleError && <p role="alert" className="text-xs text-red-700">{roleError}</p>}
         </div>
       </nav>
     </header>

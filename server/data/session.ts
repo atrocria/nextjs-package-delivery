@@ -9,6 +9,12 @@ export class AuthenticationRequired extends Error {
   }
 }
 
+export class PasswordConfirmationFailed extends Error {
+  constructor() {
+    super("Password confirmation failed. Please try again.");
+  }
+}
+
 export async function currentSession() {
   const client = await createClient();
   const { data, error } = await client.auth.getUser();
