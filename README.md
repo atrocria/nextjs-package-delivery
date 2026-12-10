@@ -1,22 +1,70 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# plop.
 
-## Getting Started
+### A very serious parcel delivery website.
 
-First, run the development server:
+Send a parcel, watch it go places, and perhaps even receive it. plop. is a parcel delivery demo with a customer dashboard, public tracking, and separate workspaces for administrators and couriers. The parcels are virtual. The attention to parcels is very real.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+**[Visit the website](https://nextjs-package-delivery.vercel.app/)** · **[GitHub repository](https://github.com/atrocria/nextjs-package-delivery)**
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## What can I do here?
 
-## Supabase setup
+- **Customers:** register shipments, check their parcels and tracking history, cancel eligible shipments, and confirm delivery.
+- **Administrators:** manage staff roles, assign parcels to couriers, and keep an eye on operations.
+- **Couriers:** view assigned deliveries, use the delivery map, and update delivery statuses.
+- **Everyone:** look up a parcel by its tracking number. Public tracking masks private recipient details.
+
+This is a demo, not a real delivery or payment service. Please don't enter sensitive personal information.
+
+## User manual
+
+The quickest way to try plop. is the [live site](https://nextjs-package-delivery.vercel.app/). To run it on your own machine instead, follow the local setup below.
+
+For the full animated experience on Windows 11, turn on **Settings → Accessibility → Animation effects**. This is optional.
+
+### Run locally
+
+You'll need Git, Node.js, and npm installed.
+
+1. Clone the repository and enter its folder:
+
+   ```bash
+   git clone https://github.com/atrocria/nextjs-package-delivery.git
+   cd nextjs-package-delivery
+   ```
+
+2. Create a file named `.env.local` in the project root and add the demo Supabase settings:
+
+   ```dotenv
+   NEXT_PUBLIC_SUPABASE_URL=https://fiamedapzzdiermxejvk.supabase.co
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_WMs6VX3E3T3_iHv6Bc0mSA_h5hNSG
+   ```
+
+   These settings connect your local app to the shared demo database, so changes may be visible to others. The filename is `.env.local`, not `.process.env.local`.
+
+3. Install dependencies and start the development server:
+
+   ```bash
+   npm install
+   npm run dev
+   ```
+
+4. Open [http://localhost:3000](http://localhost:3000). If you change `.env.local` later, restart the development server.
+
+### Demo accounts
+
+Sign in with one of these shared demo accounts to try the different roles:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Customer | `customer@gmail.com` | `customer` |
+| Admin | `admin@gmail.com` | `admin` |
+| Courier | `courier@gmail.com` | `courier` |
+
+These are shared demo accounts, not accounts for private or real-world use.
+
+## Developer notes
+
+### Using your own Supabase project
 
 1. Create a Supabase project and enable Email authentication under **Authentication → Providers**.
 2. Copy `.env.example` to `.env.local` and fill in the project URL and publishable key from **Project Settings → API**.
@@ -118,19 +166,6 @@ The Shipping wizard keeps progress in the current browser tab's session storage,
 
 The cancellation confirmation's 48-hour refund message is demo copy; this app does not process payments or refunds.
 Cancellation authorization and transition checks can be run on a disposable Supabase database using `tests/customer-parcel-cancellation.sql`; the test rolls back its fixture data.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
 ## Deploy on Vercel
 
