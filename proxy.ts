@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { updateSession } from "@/utils/supabase/proxy";
 import { hasSupabaseConfig } from "@/utils/supabase/config";
+import { demoParcels, demoParcelsEnabled } from "@/utils/demo-parcels";
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -10,31 +11,42 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Signed-in users land on the dashboard unless they explicitly ask for the home page.
-  if (pathname === "/" && !request.nextUrl.searchParams.has("home")) {
-    return await updateSession(request, "/dashboard");
-  }
-
-  // Public pages
   const publicRoutes = [
     "/",
     "/login",
     "/register",
     "/verify",
+    "/shipping",
+    "/Tracking",
   ];
+  const isPublicRoute = publicRoutes.some((route) =>
+    route === "/"
+      ? pathname === "/"
+      : pathname === route || pathname.startsWith(`${route}/`),
+  );
+  const isDemoRoute = demoParcelsEnabled && (
+    pathname === "/dashboard" ||
+    demoParcels.some((parcel) =>
+      pathname.toUpperCase() === `/PARCELS/${parcel.tracking_number.toUpperCase()}`,
+    )
+  );
+  const signedInRedirect =
+    pathname === "/" && !request.nextUrl.searchParams.has("home")
+      ? "/dashboard"
+      : undefined;
 
-  // Let visitors access public pages without authentication redirects.
-  if (publicRoutes.includes(pathname)) {
-    return NextResponse.next();
+  let signedOutRedirect: string | undefined;
+  if (!isPublicRoute && !isDemoRoute) {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
+    signedOutRedirect = `${loginUrl.pathname}${loginUrl.search}`;
   }
 
-  // Keep Supabase session and authentication handling
-  // for the remaining routes.
-  return await updateSession(request);
+  return await updateSession(request, signedInRedirect, signedOutRedirect);
 }
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|_next/webpack-hmr|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|_next/webpack-hmr|favicon.ico|models/plop-parcel\\.glb$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

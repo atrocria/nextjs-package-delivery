@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { type FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import {
@@ -18,27 +19,22 @@ import {
 
 import type { Courier, Parcel, TrackingEvent } from "@/models/parcel";
 import { type AccountRole, type ParcelStatus, parcelStatuses, statusLabels } from "@/utils/supabase/parcel-types";
-import { assignDelivery, loadDashboard, loadParcel, updateDeliveryStatus } from "@/server/actions/parcels";
+import { assignDelivery, loadDashboard, loadParcel, loadPublicParcel, updateDeliveryStatus } from "@/server/actions/parcels";
 
 type ParcelDetail = Pick<
   Parcel,
   | "tracking_number"
   | "recipient_name"
-  | "recipient_phone"
-  | "pickup_address"
-  | "delivery_address"
-  | "description"
-  | "weight"
   | "current_status"
   | "created_at"
   | "preferred_delivery_date"
   | "preferred_delivery_time"
->;
-type ParcelData = { role: AccountRole; parcel: ParcelDetail | null; events: TrackingEvent[] };
+> & Partial<Pick<Parcel, "recipient_phone" | "pickup_address" | "delivery_address" | "description" | "weight">>;
+type ParcelData = { role: AccountRole | null; isPublic?: boolean; parcel: ParcelDetail | null; events: TrackingEvent[] };
 
 const REFRESH_MS = 10_000;
 const failureStatuses: ParcelStatus[] = ["FAILED_DELIVERY", "CANCELLED"];
-const terminalStatuses: ParcelStatus[] = ["DELIVERED", "FAILED_DELIVERY", "CANCELLED"];
+const terminalStatuses: ParcelStatus[] = ["RECEIVED", "FAILED_DELIVERY", "CANCELLED"];
 const progressSteps = parcelStatuses.filter((status) => !failureStatuses.includes(status));
 
 const fieldClass =
@@ -92,13 +88,26 @@ function TrackingContent() {
         const result = await loadParcel(number);
         if (!result.ok) {
           if (result.code === "AUTH_REQUIRED") {
-            router.replace(`/login?next=${encodeURIComponent("/Tracking?tn=" + number)}`);
+            const publicResult = await loadPublicParcel(number);
+            if (!publicResult.ok) {
+              if (!silent) setErrorMessage(publicResult.error);
+              return;
+            }
+            const pub = publicResult.data;
+            setData({
+              role: null,
+              isPublic: true,
+              parcel: pub.parcel,
+              events: pub.events,
+            });
+            setLastUpdated(new Date());
+            if (!silent) setErrorMessage(pub.parcel ? "" : "No parcel was found for this tracking number.");
           } else if (!silent) {
             setErrorMessage(result.error);
           }
           return;
         }
-        const next = result.data as unknown as ParcelData;
+        const next: ParcelData = result.data;
         setData(next);
         setLastUpdated(new Date());
         if (!silent) setErrorMessage(next.parcel ? "" : "No parcel was found for this tracking number.");
@@ -108,7 +117,7 @@ function TrackingContent() {
         if (!silent) setIsLoading(false);
       }
     },
-    [router],
+    [],
   );
 
   // load when a tracking number is chosen
@@ -267,16 +276,22 @@ const trackingUrl =
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="text-sm font-medium text-[#78756f]">Tracking number</p>
-                      <h2 className="mt-1 text-2xl font-semibold text-[#1c1c19]">{parcel.tracking_number}</h2>
+                      <h2 className="mt-1 text-2xl font-semibold text-[#1c1c19]">
+                        <Link className="underline underline-offset-4 hover:text-[#a8531d]" href={`/parcels/${encodeURIComponent(parcel.tracking_number)}`}>
+                          {parcel.tracking_number}
+                        </Link>
+                      </h2>
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <span
-                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${
-                          isFailure
-                            ? "bg-red-50 text-red-800 ring-red-200"
-                            : parcel.current_status === "DELIVERED"
-                              ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
-                              : "bg-[#f5d9bb] text-[#393832] ring-[#e6c19a]"
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+                          parcel.current_status === "DELIVERED"
+                            ? "delivered-badge"
+                            : `ring-1 ring-inset ${isFailure
+                              ? "bg-red-50 text-red-800 ring-red-200"
+                              : parcel.current_status === "RECEIVED"
+                                ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
+                                : "bg-[#f5d9bb] text-[#393832] ring-[#e6c19a]"}`
                         }`}
                       >
                         {statusLabels[parcel.current_status]}
@@ -357,10 +372,10 @@ const trackingUrl =
                   </div>
                   <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
                     <Info label="Recipient" value={parcel.recipient_name} />
-                    <Info label="Phone" value={parcel.recipient_phone} />
-                    <Info label="Pickup address" value={parcel.pickup_address} />
-                    <Info label="Delivery address" value={parcel.delivery_address} />
-                    <Info label="Weight" value={`${parcel.weight} kg`} />
+                    {!data?.isPublic && <Info label="Phone" value={parcel.recipient_phone ?? "Not provided"} />}
+                    <Info label="Pickup address" value={data?.isPublic ? "Sign in to view" : parcel.pickup_address ?? "Not provided"} />
+                    <Info label="Delivery address" value={data?.isPublic ? "Sign in to view" : parcel.delivery_address ?? "Not provided"} />
+                    <Info label="Weight" value={data?.isPublic ? "Sign in to view" : parcel.weight == null ? "Not provided" : `${parcel.weight} kg`} />
                     <Info label="Registered" value={formatDateTime(parcel.created_at)} />
                     {parcel.description && <Info label="Description" value={parcel.description} />}
                   </dl>
@@ -492,7 +507,7 @@ const trackingUrl =
                       value={nextStatus}
                       onChange={(e) => setNextStatus(e.target.value as ParcelStatus)}
                     >
-                      {parcelStatuses.map((status) => (
+                      {parcelStatuses.filter((status) => status !== "RECEIVED").map((status) => (
                         <option key={status} value={status}>
                           {statusLabels[status]}
                         </option>
@@ -535,7 +550,7 @@ const DEFAULT_LEAD_DAYS = 3;
 function estimateDelivery(parcel: ParcelDetail, events: TrackingEvent[]) {
   const format = (date: Date) => new Intl.DateTimeFormat(undefined, { dateStyle: "full" }).format(date);
 
-  if (parcel.current_status === "DELIVERED") {
+  if (parcel.current_status === "DELIVERED" || parcel.current_status === "RECEIVED") {
     const last = [...events].reverse().find((event) => event.status === "DELIVERED");
     return {
       label: "Delivered on",

@@ -12,7 +12,36 @@ export type ShippingDetails = {
   mapPins: { from: MapLocation | null; to: MapLocation | null };
 };
 
-export type SavedDraft = { id: string; currentStep: number; details: ShippingDetails };
+export type SavedDraft = { currentStep: number; details: ShippingDetails };
+
+export const SERVICE_AREA = { name: "Klang Valley", minLatitude: 2.6, maxLatitude: 3.8, minLongitude: 101.2, maxLongitude: 102 };
+
+function insideServiceArea(point: MapLocation) {
+  return point.latitude >= SERVICE_AREA.minLatitude && point.latitude <= SERVICE_AREA.maxLatitude &&
+    point.longitude >= SERVICE_AREA.minLongitude && point.longitude <= SERVICE_AREA.maxLongitude;
+}
+
+export function validateServiceArea(details: ShippingDetails) {
+  const { from, to } = details.mapPins;
+  if (!from || !to) throw new Error("Mark both the pickup and delivery points on the map.");
+  if (!insideServiceArea(from) || !insideServiceArea(to)) {
+    throw new Error(`Pickup and delivery must both be inside our ${SERVICE_AREA.name} service area.`);
+  }
+}
+
+function distanceKm(a: MapLocation, b: MapLocation) {
+  const rad = (degrees: number) => (degrees * Math.PI) / 180;
+  const h = Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +
+    Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+}
+
+// RM 8.00 base + RM 1.50 per kg + RM 0.60 per km between the pins.
+export function calculateDeliveryFee(details: ShippingDetails, weightKg: number): number {
+  validateServiceArea(details);
+  const km = distanceKm(details.mapPins.from!, details.mapPins.to!);
+  return Math.round((8 + 1.5 * weightKg + 0.6 * km) * 100) / 100;
+}
 
 export function validateShippingPreferences(details: ShippingDetails) {
   const date = details.deliveryDate;
@@ -64,10 +93,9 @@ export function parseShippingDetails(value: unknown): ShippingDetails {
 }
 
 export function parseSavedDraft(value: unknown): SavedDraft {
-  if (!isRecord(value) || typeof value.id !== "string" ||
-      typeof value.currentStep !== "number" || !Number.isInteger(value.currentStep) ||
-      value.currentStep < 0 || value.currentStep > 3) {
+  if (!isRecord(value) || typeof value.currentStep !== "number" || !Number.isInteger(value.currentStep) ||
+      value.currentStep < 0 || value.currentStep > 2) {
     throw new Error("Invalid saved shipment draft.");
   }
-  return { id: value.id, currentStep: value.currentStep, details: parseShippingDetails(value.details) };
+  return { currentStep: value.currentStep, details: parseShippingDetails(value.details) };
 }

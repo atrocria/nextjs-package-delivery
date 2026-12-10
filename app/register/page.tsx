@@ -2,20 +2,24 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Package } from "lucide-react";
 
 import { signUp } from "@/server/actions/auth";
 import type { CustomerRegistration } from "@/models/account";
+import { parseCustomerRegistration } from "@/models/validation";
 
 const initialForm: CustomerRegistration = {
   fullName: "",
   email: "",
   password: "",
+  confirmPassword: "",
   phone: "",
   address: "",
 };
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [form, setForm] = useState<CustomerRegistration>(initialForm);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -30,21 +34,22 @@ export default function RegisterPage() {
     setErrorMessage("");
     setSuccessMessage("");
 
-    if (form.password.length < 8) {
-      setErrorMessage("Your password must contain at least 8 characters.");
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
+      parseCustomerRegistration(form);
       const result = await signUp(form);
       if (!result.ok) {
         setErrorMessage(result.error);
         return;
       }
+      if (result.data.signedIn) {
+        router.push("/dashboard");
+        router.refresh();
+        return;
+      }
       setSuccessMessage(
-        "Your account has been created. Check your email for the confirmation link before signing in."
+        "Your account has been created, but Supabase still requires email confirmation. Turn off Confirm email in Supabase Auth settings."
       );
       setForm(initialForm);
     } catch (error) {
@@ -78,17 +83,6 @@ export default function RegisterPage() {
           max-width: 480px;
           padding: 8px 0;
         }
-        .auth-logo {
-          font-family: "Fredoka", sans-serif;
-          font-size: 36px;
-          font-weight: 700;
-          letter-spacing: -2px;
-          color: var(--dark);
-          text-decoration: none;
-          display: inline-block;
-          margin-bottom: 32px;
-        }
-        .auth-logo span { color: var(--orange); }
         .auth-heading {
           font-family: "Fredoka", sans-serif;
           font-size: 36px;
@@ -222,8 +216,6 @@ export default function RegisterPage() {
 
       <div className="auth-page">
         <div className="auth-card">
-          <Link href="/?home=1" className="auth-logo">plop<span>.</span></Link>
-
           <div className="auth-icon-banner">
             <Package size={18} />
             Create a free account to send &amp; track parcels
@@ -254,11 +246,16 @@ export default function RegisterPage() {
                   id="phone"
                   type="tel"
                   autoComplete="tel"
+                  inputMode="numeric"
+                  pattern="01[0-9]{9}"
+                  maxLength={11}
+                  title="Enter 11 digits starting with 01."
                   required
                   value={form.phone}
                   onChange={(e) => updateField("phone", e.target.value)}
-                  placeholder="+60 12 345 6789"
+                  placeholder="01234567890"
                 />
+                <small>11 digits starting with 01.</small>
               </div>
             </div>
 
@@ -287,7 +284,20 @@ export default function RegisterPage() {
                 onChange={(e) => updateField("password", e.target.value)}
                 placeholder="At least 8 characters"
               />
-              <small>At least 8 characters.</small>
+              <small>At least 8 characters, including an uppercase letter, a lowercase letter, and a digit.</small>
+            </div>
+
+            <div className="auth-field">
+              <label htmlFor="confirmPassword">Confirm password</label>
+              <input
+                id="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                required
+                value={form.confirmPassword}
+                onChange={(e) => updateField("confirmPassword", e.target.value)}
+                placeholder="Re-enter your password"
+              />
             </div>
 
             <div className="auth-field">
@@ -295,12 +305,14 @@ export default function RegisterPage() {
               <textarea
                 id="address"
                 autoComplete="street-address"
+                maxLength={255}
                 required
                 value={form.address}
                 onChange={(e) => updateField("address", e.target.value)}
                 placeholder="Your default delivery address"
                 rows={3}
               />
+              <small>Maximum 255 characters.</small>
             </div>
 
             {errorMessage && (

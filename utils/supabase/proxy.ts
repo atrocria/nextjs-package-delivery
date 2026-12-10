@@ -3,7 +3,11 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { hasSupabaseConfig } from "@/utils/supabase/config";
 
-export async function updateSession(request: NextRequest, signedInRedirect?: string) {
+export async function updateSession(
+  request: NextRequest,
+  signedInRedirect?: string,
+  signedOutRedirect?: string,
+) {
   if (!hasSupabaseConfig()) {
     return NextResponse.next();
   }
@@ -37,12 +41,19 @@ export async function updateSession(request: NextRequest, signedInRedirect?: str
     }
   );
 
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  const hasClaims = !error && Boolean(data?.claims);
 
-  if (signedInRedirect && data?.claims) {
-    const redirectResponse = NextResponse.redirect(new URL(signedInRedirect, request.url));
-    supabaseResponse.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie));
-    return redirectResponse;
+  if (signedInRedirect && hasClaims) {
+    const response = NextResponse.redirect(new URL(signedInRedirect, request.url));
+    supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+    return response;
+  }
+
+  if (signedOutRedirect && !hasClaims) {
+    const response = NextResponse.redirect(new URL(signedOutRedirect, request.url));
+    supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+    return response;
   }
 
   return supabaseResponse;
