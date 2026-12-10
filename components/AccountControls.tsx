@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, ChevronDown, LayoutDashboard, LogOut, Settings, UserRound } from "lucide-react";
+import { ArrowUpRight, ChevronDown, LayoutDashboard, LogOut, MessageSquareWarning, Settings, UserRound } from "lucide-react";
 
 import type { CurrentAccount } from "@/models/account";
 import { loadCurrentAccount, signOut } from "@/server/actions/auth";
@@ -114,6 +114,16 @@ export default function AccountControls({ variant = "default", isDashboard = fal
         >
           <LayoutDashboard size={18} aria-hidden="true" />
           <span className="hidden sm:inline">Dashboard</span>
+        </Link>
+      )}
+      {variant === "home" && (
+        <Link
+          href="/feedback_Complaint"
+          aria-label="Feedback and complaints"
+          title="Feedback"
+          className="inline-flex size-11 items-center justify-center rounded-full border border-[#d9dddf] bg-white text-[#292923] shadow-sm transition hover:bg-[#f6f8f8]"
+        >
+          <MessageSquareWarning size={19} aria-hidden="true" />
         </Link>
       )}
       <button
