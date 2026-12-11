@@ -20,6 +20,9 @@ export async function getCurrentAccount(): Promise<CurrentAccount | null> {
 export async function signInUser(credentials: AccountCredentials) {
   const client = await createClient();
   const { error } = await client.auth.signInWithPassword(credentials);
+  if (error?.code === "invalid_credentials") {
+    throw new Error("Invalid email or password. Please try again.");
+  }
   if (error) throw new Error(error.message);
 }
 

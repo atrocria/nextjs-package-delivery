@@ -23,8 +23,8 @@ export default function Navbar() {
     return () => { active = false; };
   }, [pathname]);
   const isDashboard = pathname === "/dashboard" || pathname === "/parcels";
-  const isPayments = pathname === "/payments";
   const isCourier = role === "DELIVERY";
+  const hideAdminDashboardNavigation = role === "ADMIN" && pathname === "/dashboard";
   const activeTab =
     pathname === "/dashboard" || pathname === "/parcels"
       ? 0
@@ -33,7 +33,13 @@ export default function Navbar() {
         : pathname === "/Tracking" || pathname.startsWith("/Tracking/")
           ? 2
           : -1;
-  if (pathname === "/" || pathname === "/delivery") {
+  const courierNavigation = [
+    { label: "Dashboard", href: "/dashboard" },
+    { label: "My Deliveries", href: "/delivery" },
+    { label: "Delivery History", href: "/delivery/history" },
+    { label: "My Profile", href: "/settings" },
+  ];
+  if (pathname === "/" || pathname === "/delivery" || pathname === "/admin" || pathname === "/couriers" || pathname === "/couriers/manage" || pathname === "/Tracking" || (pathname === "/dashboard" && isCourier)) {
     return null;
   }
 
@@ -54,7 +60,7 @@ export default function Navbar() {
           plop<span className="text-[#ff914d]">.</span>
         </Link>
 
-        <div className={`relative order-last grid w-full ${isCourier ? "grid-cols-2" : "grid-cols-3"} rounded-2xl bg-[#d5d9db] p-1 text-xs font-medium text-[#41484c] sm:text-sm md:order-none md:w-auto`}>
+        {(!hideAdminDashboardNavigation || isCourier) && <div className={`relative order-last grid w-full ${isCourier ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3"} rounded-2xl bg-[#d5d9db] p-1 text-xs font-medium text-[#41484c] sm:text-sm md:order-none md:w-auto`}>
           {role !== undefined && !isCourier && activeTab >= 0 && (
             <span
               aria-hidden="true"
@@ -62,20 +68,33 @@ export default function Navbar() {
               style={{ transform: `translateX(${activeTab * 100}%)` }}
             />
           )}
-          {role !== undefined && <Link
+          {role !== undefined && isCourier && courierNavigation.map((item) => {
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`relative z-10 rounded-xl px-2 py-2 text-center text-[11px] leading-tight transition-colors sm:px-3 sm:text-sm ${
+                  active ? "bg-[#090b14] text-white" : "hover:text-slate-950"
+                }`}
+                href={item.href}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+
+          {role !== undefined && !isCourier && <Link
             aria-current={activeTab === 0 ? "page" : undefined}
             className={`relative z-10 whitespace-nowrap rounded-xl px-1 py-2 text-center transition-colors sm:px-4 ${
-              activeTab === 0 ? (isCourier ? "bg-[#090b14] text-white" : "text-white") : "hover:text-slate-950"
+              activeTab === 0 ? "text-white" : "hover:text-slate-950"
             }`}
             href="/dashboard"
           >
             Dashboard
           </Link>}
 
-          {role !== undefined && (isCourier ? <Link
-            className="relative z-10 whitespace-nowrap rounded-xl px-1 py-2 text-center transition-colors hover:text-slate-950 sm:px-4"
-            href="/delivery"
-          >Deliveries</Link> : <Link
+          {role !== undefined && !isCourier && <Link
             aria-current={activeTab === 1 ? "page" : undefined}
             className={`relative z-10 whitespace-nowrap rounded-xl px-1 py-2 text-center transition-colors sm:px-4 ${
               activeTab === 1 ? "text-white" : "hover:text-slate-950"
@@ -83,7 +102,7 @@ export default function Navbar() {
             href="/shipping"
           >
             Ship a parcel
-          </Link>)}
+          </Link>}
 
           {role !== undefined && !isCourier && <Link
             aria-current={activeTab === 2 ? "page" : undefined}
@@ -94,20 +113,9 @@ export default function Navbar() {
           >
             Track a parcel
           </Link>}
-        </div>
+        </div>}
 
-        <div className="flex items-center gap-2 md:justify-self-end">
-          <Link
-            aria-current={isPayments ? "page" : undefined}
-            className={`inline-flex rounded-full px-2 py-2 text-xs font-medium transition-colors sm:px-4 sm:text-sm ${
-              isPayments
-                ? "bg-[#090b14] text-white"
-                : "bg-[#d5d9db] text-[#41484c] hover:text-slate-950"
-            }`}
-            href="/payments"
-          >
-            Payments
-          </Link>
+        <div className="md:justify-self-end">
           <AccountControls darkRegisterButton={activeTab >= 0} />
           {roleError && <p role="alert" className="text-xs text-red-700">{roleError}</p>}
         </div>

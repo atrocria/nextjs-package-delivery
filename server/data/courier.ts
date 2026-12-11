@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/models/database";
-import { parseParcelStatus } from "@/models/parcel";
+import { parseParcelStatus, type CourierHistoryRecord } from "@/models/parcel";
 
 type Client = SupabaseClient<Database>;
 
@@ -41,6 +41,34 @@ export async function getCourierDeliveries(client: Client, userId: string) {
     completed: completed.data,
     parcels: parcels.data.map((parcel) => ({ ...parcel, current_status: parseParcelStatus(parcel.current_status) })),
   };
+}
+
+export async function getCourierDeliveryHistory(client: Client, userId: string): Promise<CourierHistoryRecord[]> {
+  await requireCourier(client, userId);
+  const { data: assignments, error: assignmentError } = await client.from("deliveries")
+    .select("parcel_id, assigned_at, assignment_status")
+    .eq("personnel_id", userId)
+    .order("assigned_at", { ascending: false });
+  if (assignmentError) throw new Error(assignmentError.message);
+  if (assignments.length === 0) return [];
+
+  const { data: parcels, error: parcelError } = await client.from("parcels")
+    .select("*")
+    .in("parcel_id", assignments.map((assignment) => assignment.parcel_id));
+  if (parcelError) throw new Error(parcelError.message);
+
+  const parcelsById = new Map(parcels.map((parcel) => [parcel.parcel_id, parcel]));
+  return assignments.flatMap((assignment) => {
+    const parcel = parcelsById.get(assignment.parcel_id);
+    return parcel
+      ? [{
+          ...parcel,
+          current_status: parseParcelStatus(parcel.current_status),
+          assigned_at: assignment.assigned_at,
+          assignment_status: assignment.assignment_status,
+        }]
+      : [];
+  });
 }
 
 export async function updateCourierDetails(

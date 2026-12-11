@@ -2,13 +2,20 @@
 
 import { actionResult } from "@/server/actions/result";
 import { optionalText } from "@/models/validation";
-import { getCourierDeliveries, requireCourier, updateCourierDetails } from "@/server/data/courier";
+import { getCourierDeliveries, getCourierDeliveryHistory, requireCourier, updateCourierDetails } from "@/server/data/courier";
 import { requireSession } from "@/server/data/session";
 
 export async function loadCourierWorkspace() {
   return actionResult(async () => {
     const { client, user } = await requireSession();
     return getCourierDeliveries(client, user.id);
+  });
+}
+
+export async function loadCourierDeliveryHistory() {
+  return actionResult(async () => {
+    const { client, user } = await requireSession();
+    return getCourierDeliveryHistory(client, user.id);
   });
 }
 

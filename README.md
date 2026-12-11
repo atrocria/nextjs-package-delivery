@@ -1,70 +1,22 @@
-# plop.
+This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
-### A very serious parcel delivery website.
+## Getting Started
 
-Send a parcel, watch it go places, and perhaps even receive it. plop. is a parcel delivery demo with a customer dashboard, public tracking, and separate workspaces for administrators and couriers. The parcels are virtual. The attention to parcels is very real.
+First, run the development server:
 
-**[Visit the website](https://nextjs-package-delivery.vercel.app/)** · **[GitHub repository](https://github.com/atrocria/nextjs-package-delivery)**
+```bash
+npm run dev
+# or
+yarn dev
+# or
+pnpm dev
+# or
+bun dev
+```
 
-## What can I do here?
+Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-- **Customers:** register shipments, check their parcels and tracking history, cancel eligible shipments, and confirm delivery.
-- **Administrators:** manage staff roles, assign parcels to couriers, and keep an eye on operations.
-- **Couriers:** view assigned deliveries, use the delivery map, and update delivery statuses.
-- **Everyone:** look up a parcel by its tracking number. Public tracking masks private recipient details.
-
-This is a demo, not a real delivery or payment service. Please don't enter sensitive personal information.
-
-## User manual
-
-The quickest way to try plop. is the [live site](https://nextjs-package-delivery.vercel.app/). To run it on your own machine instead, follow the local setup below.
-
-For the full animated experience on Windows 11, turn on **Settings → Accessibility → Animation effects**. This is optional.
-
-### Run locally
-
-You'll need Git, Node.js, and npm installed.
-
-1. Clone the repository and enter its folder:
-
-   ```bash
-   git clone https://github.com/atrocria/nextjs-package-delivery.git
-   cd nextjs-package-delivery
-   ```
-
-2. Create a file named `.env.local` in the project root and add the demo Supabase settings:
-
-   ```dotenv
-   NEXT_PUBLIC_SUPABASE_URL=https://fiamedapzzdiermxejvk.supabase.co
-   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_WMs6VX3E3T3_iHv6Bc0mSA_h5hNSG
-   ```
-
-   These settings connect your local app to the shared demo database, so changes may be visible to others. The filename is `.env.local`, not `.process.env.local`.
-
-3. Install dependencies and start the development server:
-
-   ```bash
-   npm install
-   npm run dev
-   ```
-
-4. Open [http://localhost:3000](http://localhost:3000). If you change `.env.local` later, restart the development server.
-
-### Demo accounts
-
-Sign in with one of these shared demo accounts to try the different roles:
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Customer | `customer@gmail.com` | `customer` |
-| Admin | `admin@gmail.com` | `admin` |
-| Courier | `courier@gmail.com` | `courier` |
-
-These are shared demo accounts, not accounts for private or real-world use.
-
-## Developer notes
-
-### Using your own Supabase project
+## Supabase setup
 
 1. Create a Supabase project and enable Email authentication under **Authentication → Providers**.
 2. Copy `.env.example` to `.env.local` and fill in the project URL and publishable key from **Project Settings → API**.
@@ -81,6 +33,8 @@ Email/password registration and login use Supabase Auth. Passwords are handled a
 The registration form and signup action require matching passwords of at least 8 characters with an uppercase letter, a lowercase letter, and a digit. Phone numbers must contain 11 digits starting with `01`, and addresses are limited to 255 characters. These application checks apply to signup through this app; configure Supabase Auth separately for password policies on direct Auth API calls.
 
 `models/account.ts` defines the customer and profile records, plus the transient login and registration inputs. Credentials are sent to Supabase Auth, not stored in `customers` or `profiles`.
+
+Administrators use `/admin` to search customer accounts, promote customers to administrators, and permanently remove eligible accounts; `/couriers` manages courier details and availability. All roles use the same email/password login and logout. To add staff, the person first registers through the existing registration page, then an active administrator assigns the role to that account. The management pages require `SUPABASE_SERVICE_ROLE_KEY` to be set in the server environment; keep it private and never prefix it with `NEXT_PUBLIC_`. Account deletion permanently removes the Supabase Auth user and can be blocked when database records still reference the account. Couriers can permanently delete only their own account from their dashboard after confirming their password.
 
 ## Signed-out example data
 
@@ -112,7 +66,7 @@ The request path is **React UI → Next.js server functions → server-only data
 
 - **Presentation:** `app/` and `components/` contain pages, form state, and styling. Pages call server functions instead of querying Supabase directly.
 - **Application:** `server/actions/` validates requests, checks the authenticated user and role, and coordinates operations. These server functions can be called directly over the network, so they check authorization independently of the UI.
-- **Data:** `server/data/` contains database and Auth calls, using the current user's Supabase session. Postgres tables, database functions, and row-level security remain the final authority; no service-role key is used.
+- **Data:** `server/data/` contains database and Auth calls, using the current user's Supabase session. Staff account administration uses a server-only Supabase service-role client after checking the signed-in administrator's role; never expose or commit its key. Postgres tables, database functions, and row-level security remain the final authority for the rest of the application.
 
 `models/database.ts` is a typed snapshot of the connected public tables and functions; `models/parcel.ts` defines the parcel data used by the UI and `models/shipping.ts` describes shipping drafts. The snapshot was checked against Supabase-generated types, but TypeScript cannot check a running database for schema changes. After changing the database, regenerate types using the Supabase tooling, review and update the snapshot and validations, then run `node --experimental-strip-types --test tests/model-validation.test.mjs` (Node.js 22.6+) and `npx tsc --noEmit`. Server-side validation rejects malformed inputs, but database constraints, policies, and errors are still necessary.
 
@@ -167,9 +121,22 @@ The Shipping wizard keeps progress in the current browser tab's session storage,
 The cancellation confirmation's 48-hour refund message is demo copy; this app does not process payments or refunds.
 Cancellation authorization and transition checks can be run on a disposable Supabase database using `tests/customer-parcel-cancellation.sql`; the test rolls back its fixture data.
 
+You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+
+This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+
+## Learn More
+
+To learn more about Next.js, take a look at the following resources:
+
+- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
+- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+
+You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+
 ## Deploy on Vercel
 
-This app accesses Supabase with its project URL and publishable key. It does not need a database password, service-role key, or secret key.
+This app accesses Supabase with its project URL and publishable key. Staff account management additionally requires the server-only service-role key described above; the rest of the application does not need it.
 
 1. In Supabase, open the project and copy the **Project URL** and **Publishable key** from the **Connect** panel or **Project Settings → API**.
 2. In Vercel, open the project and go to **Settings → Environment Variables**. Add:
@@ -179,7 +146,7 @@ This app accesses Supabase with its project URL and publishable key. It does not
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
    ```
 
-   Enable both variables for Production and Preview. Enable Development too if you use Vercel CLI or `vercel env pull`. Do not add a Supabase secret or service-role key: any variable prefixed with `NEXT_PUBLIC_` is included in the browser bundle.
+   Enable both variables for Production and Preview. Enable Development too if you use Vercel CLI or `vercel env pull`. Only add `SUPABASE_SERVICE_ROLE_KEY` as a separate server-only secret when staff management is needed; never give it a `NEXT_PUBLIC_` prefix, since those variables are included in the browser bundle.
 3. Redeploy the Vercel project after adding the variables. `NEXT_PUBLIC_` values are inlined during `next build`, so an existing deployment will not pick them up until it is rebuilt.
 4. In Supabase, open **Authentication → URL Configuration**:
    - Set **Site URL** to the production Vercel URL, such as `https://your-project.vercel.app`.

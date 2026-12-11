@@ -227,14 +227,19 @@ const trackingUrl =
   return (
     <div className="dashboard-background min-h-screen px-4 py-4 sm:px-7 sm:py-6">
       <div className="mx-auto max-w-7xl">
-        <header className="mb-4 px-2">
-          <p className="text-xs font-bold tracking-[0.18em] text-[#555d61]">PARCEL TRACKING</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#1c1c19] sm:text-4xl">
-            Where&apos;s my parcel?
-          </h1>
-          <p className="mt-2 text-sm text-[#78756f]">
-            Follow your delivery in real time and review every status update.
-          </p>
+        <header className="mb-4 flex flex-wrap items-end justify-between gap-4 px-2">
+          <div>
+            <p className="text-xs font-bold tracking-[0.18em] text-[#555d61]">PARCEL TRACKING</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#1c1c19] sm:text-4xl">
+              Where&apos;s my parcel?
+            </h1>
+            <p className="mt-2 text-sm text-[#78756f]">
+              Follow your delivery in real time and review every status update.
+            </p>
+          </div>
+          <Link href="/dashboard" className="rounded-xl bg-[#171717] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#343434]">
+            Back to dashboard
+          </Link>
         </header>
 
         {errorMessage && (

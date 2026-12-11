@@ -79,56 +79,6 @@ export type Database = {
         Update: { user_id?: string; staff_number?: string; full_name?: string; phone?: string | null; employment_status?: string; vehicle_type?: string | null; vehicle_registration?: string | null; availability?: string };
         Relationships: [{ foreignKeyName: "delivery_personnel_user_id_fkey"; columns: ["user_id"]; isOneToOne: true; referencedRelation: "profiles"; referencedColumns: ["user_id"] }];
       };
-      payments: {
-        Row: {
-          payment_id: number;
-          receipt_number: string;
-          parcel_id: number;
-          customer_id: string;
-          amount: number;
-          method: string;
-          reference_number: string | null;
-          status: string;
-          paid_at: string | null;
-          verified_by: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: { payment_id?: never; receipt_number?: string; parcel_id: number; customer_id: string; amount: number; method: string; reference_number?: string | null; status?: string; paid_at?: string | null; verified_by?: string | null; created_at?: string; updated_at?: string };
-        Update: { payment_id?: never; receipt_number?: string; parcel_id?: number; customer_id?: string; amount?: number; method?: string; reference_number?: string | null; status?: string; paid_at?: string | null; verified_by?: string | null; created_at?: string; updated_at?: string };
-        Relationships: [
-          { foreignKeyName: "payments_parcel_id_fkey"; columns: ["parcel_id"]; isOneToOne: false; referencedRelation: "parcels"; referencedColumns: ["parcel_id"] },
-          { foreignKeyName: "payments_customer_id_fkey"; columns: ["customer_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["user_id"] },
-          { foreignKeyName: "payments_verified_by_fkey"; columns: ["verified_by"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["user_id"] },
-        ];
-      };
-      refund_requests: {
-        Row: {
-          refund_id: number;
-          request_number: string;
-          payment_id: number;
-          parcel_id: number;
-          customer_id: string;
-          paid_amount: number;
-          refund_amount: number;
-          parcel_stage: string;
-          reason: string;
-          status: string;
-          decision_remark: string | null;
-          processed_by: string | null;
-          processed_at: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: { refund_id?: never; request_number?: string; payment_id: number; parcel_id: number; customer_id: string; paid_amount: number; refund_amount: number; parcel_stage: string; reason: string; status?: string; decision_remark?: string | null; processed_by?: string | null; processed_at?: string | null; created_at?: string; updated_at?: string };
-        Update: { refund_id?: never; request_number?: string; payment_id?: number; parcel_id?: number; customer_id?: string; paid_amount?: number; refund_amount?: number; parcel_stage?: string; reason?: string; status?: string; decision_remark?: string | null; processed_by?: string | null; processed_at?: string | null; created_at?: string; updated_at?: string };
-        Relationships: [
-          { foreignKeyName: "refund_requests_payment_id_fkey"; columns: ["payment_id"]; isOneToOne: false; referencedRelation: "payments"; referencedColumns: ["payment_id"] },
-          { foreignKeyName: "refund_requests_parcel_id_fkey"; columns: ["parcel_id"]; isOneToOne: false; referencedRelation: "parcels"; referencedColumns: ["parcel_id"] },
-          { foreignKeyName: "refund_requests_customer_id_fkey"; columns: ["customer_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["user_id"] },
-          { foreignKeyName: "refund_requests_processed_by_fkey"; columns: ["processed_by"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["user_id"] },
-        ];
-      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -167,38 +117,6 @@ export type Database = {
       current_account_role: { Args: never; Returns: string };
       is_active_administrator: { Args: never; Returns: boolean };
       courier_completed_count: { Args: never; Returns: number };
-      calculate_delivery_fee: {
-        Args: { p_parcel_id: number };
-        Returns: { parcel_id: number; weight: number; zone: string; base_charge: number; extra_charge: number; total: number }[];
-      };
-      create_payment_request: {
-        Args: { p_parcel_id: number; p_method: string; p_reference_number?: string };
-        Returns: { payment_id: number; receipt_number: string; amount: number; payment_status: string }[];
-      };
-      verify_payment: {
-        Args: { p_receipt_number: string };
-        Returns: { receipt_number: string; payment_status: string; paid_at: string }[];
-      };
-      cancel_unpaid_payment: {
-        Args: { p_receipt_number: string };
-        Returns: { receipt_number: string; payment_status: string }[];
-      };
-      submit_refund_request: {
-        Args: { p_receipt_number: string; p_reason: string };
-        Returns: { request_number: string; paid_amount: number; refund_amount: number; request_status: string }[];
-      };
-      refund_request_summary: {
-        Args: { p_request_number?: string };
-        Returns: { request_number: string; receipt_number: string; tracking_number: string; paid_amount: number; refund_amount: number; parcel_stage: string; request_status: string; reason: string; decision_remark: string; created_at: string; processed_at: string }[];
-      };
-      process_refund_request: {
-        Args: { p_request_number: string; p_decision: string; p_remark?: string };
-        Returns: { request_number: string; request_status: string; refund_amount: number }[];
-      };
-      withdraw_refund_request: {
-        Args: { p_request_number: string };
-        Returns: { request_number: string; request_status: string }[];
-      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

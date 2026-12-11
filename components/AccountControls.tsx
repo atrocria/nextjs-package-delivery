@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronDown, LayoutDashboard, LogOut, MessageSquareWarning, Settings, UserRound } from "lucide-react";
+import { ArrowUpRight, ChevronDown, LayoutDashboard, LogOut, Settings, UserRound } from "lucide-react";
 import { loadCurrentAccount, signOut } from "@/server/actions/auth";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -12,9 +12,10 @@ type Props = {
   variant?: "default" | "home" | "shipping";
   darkRegisterButton?: boolean;
   onNavigate?: () => void;
+  logoutOnly?: boolean;
 };
 
-export default function AccountControls({ variant = "default", darkRegisterButton = false, onNavigate }: Props) {
+export default function AccountControls({ variant = "default", darkRegisterButton = false, onNavigate, logoutOnly = false }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [account, setAccount] = useState<CurrentAccount | null | undefined>(undefined);
@@ -85,6 +86,7 @@ export default function AccountControls({ variant = "default", darkRegisterButto
   if (account === undefined) return null;
 
   if (!account) {
+    if (logoutOnly) return <Link href="/login" className="text-sm font-semibold text-slate-700">Sign in</Link>;
     if (variant === "shipping") {
       return <Link href="/login?next=%2Fshipping" className="shipping-glass-pill shipping-signin">Sign in</Link>;
     }
@@ -104,6 +106,20 @@ export default function AccountControls({ variant = "default", darkRegisterButto
     );
   }
 
+  if (logoutOnly) {
+    return (
+      <button
+        type="button"
+        disabled={signingOut}
+        onClick={() => void handleSignOut()}
+        className="inline-flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+      >
+        <LogOut size={18} aria-hidden="true" />
+        {signingOut ? "Logging out…" : "Logout"}
+      </button>
+    );
+  }
+
   return (
     <div ref={containerRef} className={`relative z-50 ${variant === "shipping" ? "justify-self-end" : ""} ${variant === "home" ? "nav-actions" : ""}`}>
       {variant === "home" && (
@@ -114,16 +130,6 @@ export default function AccountControls({ variant = "default", darkRegisterButto
         >
           <LayoutDashboard size={18} aria-hidden="true" />
           <span className="hidden sm:inline">Dashboard</span>
-        </Link>
-      )}
-      {variant === "home" && (
-        <Link
-          href="/feedback_Complaint"
-          aria-label="Feedback and complaints"
-          title="Feedback"
-          className="inline-flex size-11 items-center justify-center rounded-full border border-[#d9dddf] bg-white text-[#292923] shadow-sm transition hover:bg-[#f6f8f8]"
-        >
-          <MessageSquareWarning size={19} aria-hidden="true" />
         </Link>
       )}
       <button

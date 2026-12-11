@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import AccountControls from "@/components/AccountControls";
 import { LayoutDashboard, MapPin, Package, Search, ShieldCheck, Truck, UserPlus, Users } from "lucide-react";
 import type { CourierRecord, CustomerRecord, StaffDirectory, CourierUpdate } from "@/models/staff";
+import { statusLabels } from "@/utils/supabase/parcel-types";
 import {
   addStaffAccount,
   deleteManagedAccount,
@@ -52,6 +54,7 @@ export default function StaffManagement({ section }: { section: Section }) {
   const isCourierPage = section === "couriers";
   const [directory, setDirectory] = useState<StaffDirectory | null>(null);
   const [query, setQuery] = useState("");
+  const [showAddCourier, setShowAddCourier] = useState(false);
   const [candidateQuery, setCandidateQuery] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState("");
   const [newStaffNumber, setNewStaffNumber] = useState("");
@@ -71,7 +74,7 @@ export default function StaffManagement({ section }: { section: Section }) {
       const result = await loadStaffDirectory();
       if (!result.ok) {
         if (result.code === "AUTH_REQUIRED") {
-          router.replace(`/login?next=%2F${section === "administrators" ? "admin" : "couriers"}`);
+          router.replace(`/login?next=%2F${section === "administrators" ? "admin" : "couriers%2Fmanage"}`);
           return;
         }
         setErrorMessage(result.error);
@@ -108,12 +111,12 @@ export default function StaffManagement({ section }: { section: Section }) {
       return searchable.some((value) => value.toLowerCase().includes(search));
     });
   }, [directory, isCourierPage, query]);
-  const candidates = useMemo(() => {
+  const courierCandidates = useMemo(() => {
     const search = candidateQuery.trim().toLowerCase();
     return (directory?.customers ?? []).filter((customer) => {
       if (customer.account_status !== "ACTIVE") return false;
-      return !search || [customer.full_name, customer.email ?? "", customer.phone ?? "", customer.user_id]
-        .some((value) => value?.toLowerCase().includes(search));
+      return !search || [customer.full_name ?? "", customer.email ?? "", customer.phone ?? "", customer.user_id]
+        .some((value) => value.toLowerCase().includes(search));
     });
   }, [candidateQuery, directory]);
   function startEditing(record: RecordItem) {
@@ -134,30 +137,6 @@ export default function StaffManagement({ section }: { section: Section }) {
     setNotice("");
   }
 
-  async function handleAdd(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedCustomer) return;
-    setSaving(true);
-    setErrorMessage("");
-    setNotice("");
-    try {
-      const result = await addStaffAccount(
-        selectedCustomer,
-        isCourierPage ? "DELIVERY" : "ADMIN",
-        newStaffNumber,
-      );
-      if (!result.ok) throw new Error(result.error);
-      setSelectedCustomer("");
-      setNewStaffNumber("");
-      setNotice(isCourierPage ? "Courier account added." : "Administrator account added.");
-      await loadDirectory();
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to add this staff account.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function promoteCustomer(userId: string) {
     setSaving(true);
     setErrorMessage("");
@@ -169,6 +148,28 @@ export default function StaffManagement({ section }: { section: Section }) {
       await loadDirectory();
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Unable to promote this customer account.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleAddCourier(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedCustomer) return;
+    setSaving(true);
+    setErrorMessage("");
+    setNotice("");
+    try {
+      const result = await addStaffAccount(selectedCustomer, "DELIVERY", newStaffNumber);
+      if (!result.ok) throw new Error(result.error);
+      setShowAddCourier(false);
+      setCandidateQuery("");
+      setSelectedCustomer("");
+      setNewStaffNumber("");
+      setNotice("Courier account added.");
+      await loadDirectory();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Unable to add this courier.");
     } finally {
       setSaving(false);
     }
@@ -277,19 +278,19 @@ export default function StaffManagement({ section }: { section: Section }) {
                 <Users size={17} aria-hidden="true" /> Customers
               </a>
               <Link href="/couriers" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-[#68645d] transition hover:bg-[#fff4eb] hover:text-[#292923]">
-                <Truck size={17} aria-hidden="true" /> Couriers
-              </Link>
-              <Link href="/dashboard" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-[#68645d] transition hover:bg-[#fff4eb] hover:text-[#292923]">
-                <Package size={17} aria-hidden="true" /> Parcel operations
+                <Truck size={17} aria-hidden="true" /> Assign Courier
               </Link>
               <Link href="/Tracking" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-[#68645d] transition hover:bg-[#fff4eb] hover:text-[#292923]">
                 <MapPin size={17} aria-hidden="true" /> Track parcel
               </Link>
             </nav>
-            <div className="mt-auto hidden rounded-2xl bg-[#fff9ef] p-4 lg:block">
-              <p className="text-[10px] font-bold tracking-[0.16em] text-[#a8531d]">STAFF PORTAL</p>
-              <p className="mt-2 text-sm font-semibold text-[#292923]">Package operations</p>
-              <p className="mt-1 text-xs leading-5 text-[#78756f]">Manage customer accounts and courier availability.</p>
+            <div className="mt-auto border-t border-[#eee5d9] pt-4">
+              <AccountControls logoutOnly />
+              <div className="mt-4 hidden rounded-2xl bg-[#fff9ef] p-4 lg:block">
+                <p className="text-[10px] font-bold tracking-[0.16em] text-[#a8531d]">STAFF PORTAL</p>
+                <p className="mt-2 text-sm font-semibold text-[#292923]">Package operations</p>
+                <p className="mt-1 text-xs leading-5 text-[#78756f]">Manage customer accounts and courier availability.</p>
+              </div>
             </div>
           </aside>
         )}
@@ -304,11 +305,11 @@ export default function StaffManagement({ section }: { section: Section }) {
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-[#78756f]">
               {isCourierPage
-                ? "Staff use the existing email and password login. Register an account first, then assign its staff role here."
+                ? "View and update courier details and availability."
                 : "Manage customer accounts, staff access, and delivery operations from one place."}
             </p>
           </div>
-          <Link href={isCourierPage ? "/dashboard" : "/couriers"} className="rounded-xl bg-[#171717] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#343434]">
+          <Link href={isCourierPage ? "/dashboard" : "/couriers/manage"} className="rounded-xl bg-[#171717] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#343434]">
             {isCourierPage ? "Back to dashboard" : "Manage couriers"}
           </Link>
         </header>
@@ -331,50 +332,75 @@ export default function StaffManagement({ section }: { section: Section }) {
         {errorMessage && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{errorMessage}</p>}
         {notice && <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
 
-        {isCourierPage && <section className="mb-6 rounded-[22px] border border-[#c6cbcd] bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex items-center gap-2">
-            <UserPlus size={19} className="text-[#a8531d]" aria-hidden="true" />
-            <h2 className="text-lg font-semibold text-[#1c1c19]">
-              Add {isCourierPage ? "a courier" : "an administrator"}
-            </h2>
-          </div>
-          <p className="mt-1 text-sm text-[#78756f]">
-            Select an active customer account. Its existing login credentials are unchanged.
-          </p>
-          <form onSubmit={handleAdd} className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
-            <label className="block text-xs font-semibold text-[#393832]">
-              Find a registered customer
-              <input
-                className={fieldClass}
-                value={candidateQuery}
-                onChange={(event) => setCandidateQuery(event.target.value)}
-                placeholder="Search name or email"
-                aria-label="Search registered customers"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-[#393832]">
-              Registered account
-              <select className={fieldClass} required value={selectedCustomer} onChange={(event) => setSelectedCustomer(event.target.value)}>
-                <option value="">Select an account</option>
-                {candidates.map((customer) => (
-                  <option value={customer.user_id} key={customer.user_id}>
-                    {customer.full_name || "Unnamed account"} — {customer.email || customer.user_id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {isCourierPage ? (
-              <label className="block text-xs font-semibold text-[#393832]">
-                Staff number
-                <input className={fieldClass} required value={newStaffNumber} onChange={(event) => setNewStaffNumber(event.target.value)} maxLength={30} />
-              </label>
-            ) : null}
-            <button type="submit" disabled={saving || loading || !selectedCustomer} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#292923] px-5 text-sm font-semibold text-white transition hover:bg-[#45443c] disabled:cursor-not-allowed disabled:opacity-50">
-              {saving ? "Saving…" : "Add account"}
-            </button>
-          </form>
-          {directory && candidates.length === 0 && !loading && <p className="mt-3 text-xs text-[#78756f]">No active customer accounts match. The person must register first.</p>}
-        </section>}
+        {isCourierPage && (
+          <section className="mb-6 rounded-[22px] border border-[#c6cbcd] bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-[#1c1c19]">Add a courier</h2>
+                <p className="mt-1 text-sm text-[#78756f]">Assign the courier role to an active customer account.</p>
+              </div>
+              <button
+                type="button"
+                aria-expanded={showAddCourier}
+                onClick={() => setShowAddCourier((open) => !open)}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#292923] px-4 text-sm font-semibold text-white transition hover:bg-[#45443c]"
+              >
+                <UserPlus size={16} aria-hidden="true" />
+                {showAddCourier ? "Cancel" : "Add courier"}
+              </button>
+            </div>
+            {showAddCourier && (
+              <form onSubmit={handleAddCourier} className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] sm:items-end">
+                <label className="block text-xs font-semibold text-[#393832]">
+                  Find a registered customer
+                  <input
+                    className={fieldClass}
+                    value={candidateQuery}
+                    onChange={(event) => setCandidateQuery(event.target.value)}
+                    placeholder="Search name or email"
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-[#393832]">
+                  Registered account
+                  <select
+                    className={fieldClass}
+                    required
+                    disabled={loading || !directory}
+                    value={selectedCustomer}
+                    onChange={(event) => setSelectedCustomer(event.target.value)}
+                  >
+                    <option value="">Select an account</option>
+                    {courierCandidates.map((customer) => (
+                      <option value={customer.user_id} key={customer.user_id}>
+                        {customer.full_name || "Unnamed account"} — {customer.email || customer.user_id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-xs font-semibold text-[#393832]">
+                  Staff number
+                  <input
+                    className={fieldClass}
+                    required
+                    maxLength={30}
+                    value={newStaffNumber}
+                    onChange={(event) => setNewStaffNumber(event.target.value)}
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={saving || loading || !selectedCustomer}
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#ff914d] px-5 text-sm font-semibold text-white transition hover:bg-[#e97c39] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {saving ? "Adding…" : "Add courier"}
+                </button>
+                {directory && courierCandidates.length === 0 && !loading && (
+                  <p className="text-xs text-[#78756f] sm:col-span-4">No active customer accounts match. The person must register first.</p>
+                )}
+              </form>
+            )}
+          </section>
+        )}
 
         <section id={!isCourierPage ? "customer-directory" : undefined} className={`rounded-[22px] border bg-white p-5 shadow-sm sm:p-6 ${isCourierPage ? "border-[#c6cbcd]" : "border-[#eee5d9] shadow-[0_8px_24px_rgba(54,41,25,0.05)]"}`} aria-busy={loading}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -412,13 +438,32 @@ export default function StaffManagement({ section }: { section: Section }) {
                         <p className="mt-1 break-all text-sm text-[#78756f]">{record.email || "Email unavailable"} · {record.phone || "Phone unavailable"}</p>
                         <p className="mt-1 break-words text-xs text-[#78756f]">{record.address || "No address on file"}</p>
                         {isCourier && (
-                          <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                            <span className="rounded-full bg-[#f3f4f4] px-2.5 py-1">Staff {record.staff_number}</span>
-                            <span className={`rounded-full px-2.5 py-1 ${record.availability === "AVAILABLE" ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
-                              {record.availability === "AVAILABLE" ? "Available" : "Unavailable"}
-                            </span>
-                            <span className="rounded-full bg-[#f3f4f4] px-2.5 py-1">{record.employment_status}</span>
-                          </div>
+                          <>
+                            <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                              <span className="rounded-full bg-[#f3f4f4] px-2.5 py-1">Staff {record.staff_number}</span>
+                              <span className={`rounded-full px-2.5 py-1 ${record.availability === "AVAILABLE" ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
+                                {record.availability === "AVAILABLE" ? "Available" : "Unavailable"}
+                              </span>
+                              <span className="rounded-full bg-[#f3f4f4] px-2.5 py-1">{record.employment_status}</span>
+                            </div>
+                            <div className="mt-3">
+                              <p className="text-xs font-semibold text-[#393832]">Current package assignments</p>
+                              {record.assignments.length > 0 ? (
+                                <ul className="mt-2 flex flex-wrap gap-2">
+                                  {record.assignments.map((assignment) => (
+                                    <li key={assignment.delivery_id} className="flex items-center gap-2 rounded-lg bg-[#fff9ef] px-3 py-2 text-xs">
+                                      <Link href={`/Tracking?tn=${encodeURIComponent(assignment.tracking_number)}`} className="font-semibold text-[#a8531d] underline-offset-2 hover:underline">
+                                        {assignment.tracking_number}
+                                      </Link>
+                                      <span className="text-[#68645d]">{statusLabels[assignment.current_status]}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <p className="mt-1 text-xs text-[#78756f]">No active packages assigned.</p>
+                              )}
+                            </div>
+                          </>
                         )}
                         {!isCourier && <p className="mt-2 text-xs text-[#78756f]">{isCustomer ? "Customer" : "Administrator"} · Account status: {record.account_status}</p>}
                       </div>

@@ -18,6 +18,14 @@ export function requiredText(value: unknown, label: string, maxLength = 500): st
   return value.trim();
 }
 
+export function parseEmailAddress(value: unknown): string {
+  const email = requiredText(value, "Email", 320);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error("Enter a valid email address.");
+  }
+  return email;
+}
+
 export function parseCustomerRegistration(input: CustomerRegistration): Omit<CustomerRegistration, "confirmPassword"> {
   if (!input || typeof input !== "object") throw new Error("Registration details are required.");
   const email = requiredText(input.email, "Email", 320);
@@ -44,8 +52,11 @@ export function optionalText(value: unknown, label: string, maxLength: number): 
 export const MAX_PARCEL_WEIGHT_KG = 30;
 
 export function parseMobilePhone(value: unknown, label = "Phone"): string {
-  const phone = requiredText(value, label, 11);
-  if (!/^01[0-9]{9}$/.test(phone)) throw new Error(`${label} must be 11 digits and start with 01.`);
+  if (typeof value !== "string" || !value.trim()) throw new Error(`${label} is required.`);
+  const phone = value.trim();
+  if (phone.length > 20 || !/^01[0-9]{9}$/.test(phone)) {
+    throw new Error(`${label} must be exactly 11 digits and start with 01.`);
+  }
   return phone;
 }
 

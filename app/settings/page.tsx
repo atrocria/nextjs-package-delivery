@@ -7,6 +7,7 @@ import { Eye, EyeOff } from "lucide-react";
 import type { CurrentAccount } from "@/models/account";
 import { loadCurrentAccount, updateContactDetails } from "@/server/actions/auth";
 import CourierSettings from "@/components/CourierSettings";
+import { parseEmailAddress, parseMobilePhone } from "@/models/validation";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -14,6 +15,8 @@ export default function SettingsPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [form, setForm] = useState({ email: "", phone: "", address: "", password: "" });
+  const [emailError, setEmailError] = useState("");
+  const [phoneError, setPhoneError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [passwordInvalid, setPasswordInvalid] = useState(false);
@@ -44,6 +47,29 @@ export default function SettingsPage() {
     setError("");
     setSuccess("");
     setPasswordInvalid(false);
+    let nextEmailError = "";
+    let nextPhoneError = "";
+    try {
+      parseEmailAddress(form.email);
+    } catch (reason) {
+      nextEmailError = reason instanceof Error ? reason.message : "Enter a valid email address.";
+    }
+    try {
+      parseMobilePhone(form.phone, "Phone number");
+    } catch (reason) {
+      nextPhoneError = reason instanceof Error ? reason.message : "Phone number must be exactly 11 digits and start with 01.";
+    }
+    setEmailError(nextEmailError);
+    setPhoneError(nextPhoneError);
+    if (nextEmailError || nextPhoneError) return;
+    if (!form.address.trim()) {
+      setError("Address is required.");
+      return;
+    }
+    if (!form.password) {
+      setError("Enter your password to confirm these changes.");
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -83,10 +109,10 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-5">
-      <h1 className="text-3xl font-semibold text-[#292923]">Settings</h1>
-      <p className="mt-2 text-sm text-[#78756f]">Manage your account contact details</p>
+      <h1 className="text-3xl font-semibold text-[#292923]">{account.profile.role === "DELIVERY" ? "My Profile" : "Settings"}</h1>
+      <p className="mt-2 text-sm text-[#78756f]">{account.profile.role === "DELIVERY" ? "Manage your courier profile and contact details" : "Manage your account contact details"}</p>
 
-      <form onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-[#e5e5e2] bg-white px-6">
+      <form noValidate onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-[#e5e5e2] bg-white px-6">
         <fieldset disabled={isSubmitting}>
         <dl className="divide-y divide-[#e5e5e2]">
           <div className="grid gap-1 py-2.5 sm:grid-cols-3">
@@ -108,10 +134,14 @@ export default function SettingsPage() {
                 value={form.email}
                 onChange={(event) => {
                   setForm((current) => ({ ...current, email: event.target.value }));
+                  setEmailError("");
                   setSuccess("");
                 }}
+                aria-invalid={Boolean(emailError)}
+                aria-describedby={emailError ? "email-error" : undefined}
                 className="w-full rounded-xl border border-[#d7d7d2] bg-white px-4 py-2 text-sm text-[#292923] outline-none transition focus:border-[#ff914d] focus:ring-2 focus:ring-[#ff914d]/20"
               />
+              {emailError && <p id="email-error" role="alert" className="mt-1 text-xs text-red-700">{emailError}</p>}
               {account.pendingEmail && <p className="mt-1 text-xs text-[#78756f]">Email change to {account.pendingEmail} is awaiting confirmation. Current email: {account.email}.</p>}
             </dd>
           </div>
@@ -134,10 +164,14 @@ export default function SettingsPage() {
                 value={form.phone}
                 onChange={(event) => {
                   setForm((current) => ({ ...current, phone: event.target.value }));
+                  setPhoneError("");
                   setSuccess("");
                 }}
+                aria-invalid={Boolean(phoneError)}
+                aria-describedby={phoneError ? "phone-error" : undefined}
                 className="w-full rounded-xl border border-[#d7d7d2] bg-white px-4 py-2 text-sm text-[#292923] outline-none transition focus:border-[#ff914d] focus:ring-2 focus:ring-[#ff914d]/20"
               />
+              {phoneError && <p id="phone-error" role="alert" className="mt-1 text-xs text-red-700">{phoneError}</p>}
             </dd>
           </div>
           <div className="grid gap-2 py-2.5 sm:grid-cols-3">

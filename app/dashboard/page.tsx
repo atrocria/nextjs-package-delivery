@@ -8,14 +8,13 @@ import {
   Clock3,
   Package,
   Truck,
-  Users,
 } from "lucide-react";
 
 import { demoParcels, demoParcelsEnabled } from "@/utils/demo-parcels";
 import { type AccountRole, selectDashboardParcel, statusLabels, terminalStatuses } from "@/utils/supabase/parcel-types";
 import type { ProfileSummary } from "@/models/account";
 import type { Courier, ParcelSummary } from "@/models/parcel";
-import { assignDelivery as assignDeliveryAction, assignRole, loadDashboard } from "@/server/actions/parcels";
+import { assignDelivery as assignDeliveryAction, loadDashboard } from "@/server/actions/parcels";
 import CourierDashboard from "@/components/CourierDashboard";
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -33,9 +32,6 @@ export default function DashboardPage() {
   const [parcels, setParcels] = useState<ParcelSummary[]>([]);
   const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
   const [couriers, setCouriers] = useState<Courier[]>([]);
-  const [selectedUser, setSelectedUser] = useState("");
-  const [selectedRole, setSelectedRole] = useState<"ADMIN" | "DELIVERY">("DELIVERY");
-  const [staffNumber, setStaffNumber] = useState("");
   const [trackingNumber, setTrackingNumber] = useState("");
   const [trackingSearchOpen, setTrackingSearchOpen] = useState(false);
   const [activeTrackingIndex, setActiveTrackingIndex] = useState(-1);
@@ -63,6 +59,11 @@ export default function DashboardPage() {
         } else {
           setErrorMessage(result.error);
         }
+        return;
+      }
+
+      if (result.data.role === "ADMIN") {
+        router.replace("/admin");
         return;
       }
 
@@ -122,29 +123,10 @@ export default function DashboardPage() {
         : "Your shipping, at a glance.";
   const roleDescription =
     role === "ADMIN"
-      ? "Promote registered accounts and assign parcels to courier personnel."
+      ? "Assign parcels to courier personnel."
       : role === "DELIVERY"
         ? "View assigned parcels and follow their delivery progress."
         : "Register parcels and follow their delivery progress.";
-
-  async function saveRole(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setIsSaving(true);
-    setErrorMessage("");
-    setNotice("");
-
-    try {
-      const result = await assignRole(selectedUser, selectedRole, staffNumber);
-      if (!result.ok) throw new Error(result.error);
-      setNotice("Account role updated.");
-      setStaffNumber("");
-      await loadRecords();
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to update the account role.");
-    } finally {
-      setIsSaving(false);
-    }
-  }
 
   async function assignDelivery(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -195,6 +177,22 @@ export default function DashboardPage() {
             )}
           </div>
           <div className="flex flex-wrap gap-2">
+            {!isLoading && role === "ADMIN" && !isDemo && (
+              <>
+                <Link
+                  href="/admin"
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#d9dddf] bg-white px-4 py-2.5 text-sm font-semibold text-[#292923] shadow-sm transition hover:bg-[#fff4eb]"
+                >
+                  Manage administrators
+                </Link>
+                <Link
+                  href="/couriers/manage"
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#d9dddf] bg-white px-4 py-2.5 text-sm font-semibold text-[#292923] shadow-sm transition hover:bg-[#fff4eb]"
+                >
+                  Manage couriers
+                </Link>
+              </>
+            )}
             {isLoading ? (
               <Skeleton className="h-11 w-40 rounded-xl" />
             ) : role === "CUSTOMER" && !isDemo ? (
@@ -454,66 +452,6 @@ export default function DashboardPage() {
             )}
 
             {role === "ADMIN" && (
-              <>
-                <section className="rounded-[22px] border border-[#c6cbcd] bg-white p-4 shadow-[0_10px_28px_rgba(37,43,47,0.08)] sm:p-5">
-                  <div className="flex items-center gap-2">
-                    <Users size={18} className="text-[#a8531d]" aria-hidden="true" />
-                    <h2 className="text-lg font-semibold text-[#1c1c19]">Account roles</h2>
-                  </div>
-                  <p className="mt-1 text-sm text-[#78756f]">
-                    Promote registered accounts to administrator or courier personnel.
-                  </p>
-                  <form className="mt-5 space-y-3" onSubmit={saveRole}>
-                    <label className="block text-xs font-semibold text-[#393832]">
-                      Registered account
-                      <select
-                        className={fieldClass}
-                        required
-                        value={selectedUser}
-                        onChange={(event) => setSelectedUser(event.target.value)}
-                      >
-                        <option value="">Select an account</option>
-                        {profiles.map((profile) => (
-                          <option value={profile.user_id} key={profile.user_id}>
-                            {profile.full_name || profile.user_id} — {profile.role}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block text-xs font-semibold text-[#393832]">
-                      Role
-                      <select
-                        className={fieldClass}
-                        value={selectedRole}
-                        onChange={(event) =>
-                          setSelectedRole(event.target.value as "ADMIN" | "DELIVERY")
-                        }
-                      >
-                        <option value="DELIVERY">Courier personnel</option>
-                        <option value="ADMIN">Administrator</option>
-                      </select>
-                    </label>
-                    {selectedRole === "DELIVERY" && (
-                      <label className="block text-xs font-semibold text-[#393832]">
-                        Staff number
-                        <input
-                          className={fieldClass}
-                          required
-                          value={staffNumber}
-                          onChange={(event) => setStaffNumber(event.target.value)}
-                          placeholder="e.g. CR-1001"
-                        />
-                      </label>
-                    )}
-                    <button
-                      disabled={isSaving}
-                      className="mt-2 rounded-lg bg-[#292923] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#45443c] disabled:opacity-60"
-                    >
-                      Save role
-                    </button>
-                  </form>
-                </section>
-
                 <section className="rounded-[22px] border border-[#c6cbcd] bg-white p-4 shadow-[0_10px_28px_rgba(37,43,47,0.08)] sm:p-5">
                   <div className="flex items-center gap-2">
                     <ArrowUpRight size={18} className="text-[#a8531d]" aria-hidden="true" />
@@ -610,8 +548,7 @@ export default function DashboardPage() {
                       Assign parcel
                     </button>
                   </form>
-                </section>
-              </>
+              </section>
             )}
           </aside>
         </div>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, ChevronDown, MapPin, Package, Truck } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Clock3, LayoutDashboard, MapPin, Package, Truck, User } from "lucide-react";
 import DeliveryMap from "@/components/DeliveryMap";
 import type { Parcel } from "@/models/parcel";
 import { loadCourierWorkspace } from "@/server/actions/courier";
@@ -96,6 +96,20 @@ export default function DeliveryPage() {
         {!detailsOpen && error && <p role="alert" className="mt-3 text-sm text-red-700 lg:hidden">{error}</p>}
         {!detailsOpen && notice && <p role="status" className="mt-3 text-sm text-green-700 lg:hidden">{notice}</p>}
       </div>
+      <nav aria-label="Courier navigation" className="grid grid-cols-2 gap-2 border-b border-[#e5e5e2] p-4">
+        <Link href="/dashboard" className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-[#68645d] transition hover:bg-[#fff4eb] hover:text-[#292923]">
+          <LayoutDashboard size={16} aria-hidden="true" /> Dashboard
+        </Link>
+        <Link href="/delivery" aria-current="page" className="flex min-h-10 items-center gap-2 rounded-xl bg-[#fff1e5] px-3 text-xs font-semibold text-[#a8531d]">
+          <Truck size={16} aria-hidden="true" /> My Deliveries
+        </Link>
+        <Link href="/delivery/history" className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-[#68645d] transition hover:bg-[#fff4eb] hover:text-[#292923]">
+          <Clock3 size={16} aria-hidden="true" /> Delivery History
+        </Link>
+        <Link href="/settings" className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-[#68645d] transition hover:bg-[#fff4eb] hover:text-[#292923]">
+          <User size={16} aria-hidden="true" /> My Profile
+        </Link>
+      </nav>
       <div id="delivery-details" className={`${detailsOpen ? "" : "hidden lg:block"} space-y-5 p-5`}>
         {!loading && <button type="button" disabled={saving} onClick={() => void load()} className="text-sm font-semibold text-[#a8531d] disabled:opacity-50">Refresh assignments</button>}
         {loading ? <p className="text-sm">Loading assigned deliveries…</p> : error && !selected ? <p role="alert" className="text-sm text-red-700">{error}</p> : parcels.length === 0 ? <p className="rounded-xl bg-[#f7f7f3] p-4 text-sm text-[#78756f]">No active deliveries assigned to you.</p> : <>
