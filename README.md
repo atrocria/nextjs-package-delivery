@@ -1,5 +1,7 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+<img width="1913" height="994" alt="image" src="https://github.com/user-attachments/assets/4e00bf9a-49af-4dbe-be73-1cef2e7759e7" />
+
 ## Getting Started
 
 First, run the development server:
@@ -59,6 +61,9 @@ commit;
 ```
 
 Signed-in users can open their profile menu in the navigation. Settings allows users to update their email, phone and address after confirming their password. Email changes use Supabase Auth and may require confirmation using links sent to the old and/or new address, depending on the project's Auth settings; the current email remains in use until confirmation. Phone and address are saved separately, so a failed email change does not undo those updates. Logging out uses Supabase Auth.
+
+<img width="1914" height="1000" alt="image" src="https://github.com/user-attachments/assets/6056dfe0-b401-488d-807b-906efbe6297b" />
+
 
 ## Three-tier architecture
 
