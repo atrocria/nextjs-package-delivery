@@ -117,6 +117,31 @@ export type Database = {
       current_account_role: { Args: never; Returns: string };
       is_active_administrator: { Args: never; Returns: boolean };
       courier_completed_count: { Args: never; Returns: number };
+      courier_delivery_history: {
+        Args: never;
+        Returns: {
+          parcel_id: number;
+          tracking_number: string;
+          customer_id: string;
+          recipient_name: string;
+          recipient_phone: string;
+          pickup_address: string;
+          delivery_address: string;
+          pickup_latitude: number | null;
+          pickup_longitude: number | null;
+          delivery_latitude: number | null;
+          delivery_longitude: number | null;
+          description: string | null;
+          weight: number | null;
+          current_status: string;
+          created_at: string;
+          preferred_delivery_date: string | null;
+          preferred_delivery_time: string | null;
+          payment_preference: string | null;
+          assigned_at: string;
+          assignment_status: string;
+        }[];
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

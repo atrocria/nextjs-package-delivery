@@ -14,8 +14,8 @@ export async function loadCourierWorkspace() {
 
 export async function loadCourierDeliveryHistory() {
   return actionResult(async () => {
-    const { client, user } = await requireSession();
-    return getCourierDeliveryHistory(client, user.id);
+    const { client } = await requireSession();
+    return getCourierDeliveryHistory(client);
   });
 }
 

@@ -14,12 +14,11 @@ import {
   Radio,
   Search,
   Truck,
-  UserPlus,
 } from "lucide-react";
 
-import type { Courier, Parcel, TrackingEvent } from "@/models/parcel";
+import type { Parcel, TrackingEvent } from "@/models/parcel";
 import { type AccountRole, type ParcelStatus, parcelStatuses, statusLabels } from "@/utils/supabase/parcel-types";
-import { assignDelivery, loadDashboard, loadParcel, loadPublicParcel, updateDeliveryStatus } from "@/server/actions/parcels";
+import { loadParcel, loadPublicParcel, updateDeliveryStatus } from "@/server/actions/parcels";
 
 type ParcelDetail = Pick<
   Parcel,
@@ -74,10 +73,6 @@ function TrackingContent() {
   const [nextStatus, setNextStatus] = useState<ParcelStatus>(parcelStatuses[0]);
   const [location, setLocation] = useState("");
   const [remarks, setRemarks] = useState("");
-
-  // admin courier assignment
-  const [couriers, setCouriers] = useState<Courier[]>([]);
-  const [courierId, setCourierId] = useState("");
 
   const qrRef = useRef<HTMLDivElement>(null);
 
@@ -139,34 +134,6 @@ function TrackingContent() {
     const index = progressSteps.indexOf(currentStatus);
     setNextStatus(progressSteps[index + 1] ?? currentStatus);
   }, [currentStatus]);
-
-  // administrators need the courier list for the assignment form
-  const isAdmin = data?.role === "ADMIN";
-  useEffect(() => {
-    if (!isAdmin) return;
-    void loadDashboard().then((result) => {
-      if (result.ok) setCouriers(result.data.couriers as Courier[]);
-    });
-  }, [isAdmin]);
-
-  async function onAssignCourier(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!data?.parcel) return;
-    setIsSaving(true);
-    setErrorMessage("");
-    setNotice("");
-    try {
-      const result = await assignDelivery(data.parcel.tracking_number, courierId);
-      if (!result.ok) throw new Error(result.error);
-      setNotice("Parcel assigned to courier personnel.");
-      setCourierId("");
-      await fetchParcel(data.parcel.tracking_number, true);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to assign this parcel.");
-    } finally {
-      setIsSaving(false);
-    }
-  }
 
   function onSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -464,38 +431,6 @@ const trackingUrl =
                 <p className="mt-3 text-sm text-[#78756f]">Track a parcel to generate its QR code.</p>
               )}
             </section>
-
-            {/* Admin: assign courier */}
-            {parcel && role === "ADMIN" && (
-              <section className={cardClass}>
-                <div className="flex items-center gap-2">
-                  <UserPlus size={18} className="text-[#a8531d]" aria-hidden="true" />
-                  <h2 className="text-lg font-semibold text-[#1c1c19]">Assign courier</h2>
-                </div>
-                <p className="mt-1 text-sm text-[#78756f]">Assign {parcel.tracking_number} to courier personnel.</p>
-                <form className="mt-5 space-y-3" onSubmit={onAssignCourier}>
-                  <label className="block text-xs font-semibold text-[#393832]">
-                    Courier personnel
-                    <select
-                      className={fieldClass}
-                      required
-                      value={courierId}
-                      onChange={(e) => setCourierId(e.target.value)}
-                    >
-                      <option value="">Select courier</option>
-                      {couriers.map((courier) => (
-                        <option key={courier.user_id} value={courier.user_id}>
-                          {courier.full_name} — {courier.staff_number}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button disabled={isSaving} className={darkButton}>
-                    {isSaving ? "Assigning…" : "Assign parcel"}
-                  </button>
-                </form>
-              </section>
-            )}
 
             {/* Courier status update */}
             {parcel && role === "DELIVERY" && (

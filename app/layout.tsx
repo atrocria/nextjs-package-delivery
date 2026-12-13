@@ -22,19 +22,8 @@ const fredoka = Fredoka({
 });
 
 export const metadata: Metadata = {
-  title: "plop",
-  description: "Send and track parcels with plop.",
-  applicationName: "plop",
-  openGraph: {
-    title: "plop",
-    description: "Send and track parcels with plop.",
-    siteName: "plop",
-  },
-  twitter: {
-    card: "summary",
-    title: "plop",
-    description: "Send and track parcels with plop.",
-  },
+  title: "Parcel delivery System",
+  description: "A very serious parcel delivery system",
 };
 
 export default function RootLayout({

@@ -95,6 +95,16 @@ begin
   perform public.record_delivery_status(second_tracking, 'OUT_FOR_DELIVERY');
   perform public.record_delivery_status(second_tracking, 'DELIVERED');
   if public.courier_completed_count() <> 1 then raise exception 'Completed count is incorrect'; end if;
+  if not exists (
+    select 1 from public.courier_delivery_history()
+    where tracking_number = second_tracking and assignment_status = 'COMPLETED'
+  ) then raise exception 'Completed courier delivery is missing from history'; end if;
+  perform set_config('request.jwt.claim.sub', other_id::text, true);
+  if exists (
+    select 1 from public.courier_delivery_history()
+    where tracking_number = second_tracking
+  ) then raise exception 'Courier history exposed another courier''s delivery'; end if;
+  perform set_config('request.jwt.claim.sub', courier_id::text, true);
   denied := false;
   begin perform public.record_delivery_status(second_tracking, 'DELIVERED'); exception when others then denied := true; end;
   if not denied then raise exception 'Repeated completion was allowed'; end if;
@@ -112,7 +122,8 @@ begin
   if not denied then raise exception 'Account without a profile assigned a parcel'; end if;
 
   if has_function_privilege('anon', 'public.record_delivery_status(text,text,text,text)', 'EXECUTE')
-    or has_function_privilege('anon', 'public.courier_completed_count()', 'EXECUTE') then
+    or has_function_privilege('anon', 'public.courier_completed_count()', 'EXECUTE')
+    or has_function_privilege('anon', 'public.courier_delivery_history()', 'EXECUTE') then
     raise exception 'Anonymous execution was allowed';
   end if;
 end;
