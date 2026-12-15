@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/models/database";
-import { parseParcelStatus, type CourierHistoryRecord } from "@/models/parcel";
+import { parseParcelStatus } from "@/models/parcel";
 
 type Client = SupabaseClient<Database>;
 
@@ -43,7 +43,7 @@ export async function getCourierDeliveries(client: Client, userId: string) {
   };
 }
 
-export async function getCourierDeliveryHistory(client: Client): Promise<CourierHistoryRecord[]> {
+export async function getCourierDeliveryHistory(client: Client) {
   const { data, error } = await client.rpc("courier_delivery_history");
   if (error) throw new Error(error.message);
   return data.map((record) => ({ ...record, current_status: parseParcelStatus(record.current_status) }));
