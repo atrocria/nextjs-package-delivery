@@ -47,6 +47,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|_next/webpack-hmr|favicon.ico|models/plop-parcel\\.glb$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|_next/webpack-hmr|favicon.ico|models/(?:plop-parcel|plane)\\.glb$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

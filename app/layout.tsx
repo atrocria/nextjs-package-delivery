@@ -22,7 +22,7 @@ const fredoka = Fredoka({
 });
 
 export const metadata: Metadata = {
-  title: "Parcel delivery System",
+  title: "plop parcel delivery",
   description: "A very serious parcel delivery system",
 };
 

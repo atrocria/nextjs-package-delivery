@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import HeroParcel, { FloatingParcelField } from "@/components/HeroParcel";
 import AccountControls from "@/components/AccountControls";
+import StoryPlane from "@/components/StoryPlane";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -353,6 +354,7 @@ export default function Home() {
           trigger: planeSection,
           start: "top 60%",
           toggleActions: "play none none reverse",
+          invalidateOnRefresh: true,
         },
       });
       planeTimeline.to(".sky-scene", { opacity: 1, duration: 0.5 }, 0.35);
@@ -365,7 +367,17 @@ export default function Home() {
       planeTimeline.to(".cloud-one", { x: 280, duration: 2.2 }, 0.7);
       planeTimeline.to(".cloud-two", { x: -260, duration: 2.2 }, 0.7);
       planeTimeline.to(".plane-copy", { opacity: 1, y: 0, duration: 0.65 }, 1.15);
-      planeTimeline.to(".airplane", { x: 500, y: -100, rotation: -10, duration: 1.2 }, 2.6);
+      planeTimeline.to(
+        ".airplane",
+        {
+          x: (_, plane: HTMLElement) =>
+            Math.min(500, Math.max(0, planeSection.clientWidth - plane.offsetLeft - plane.offsetWidth - 40)),
+          y: -100,
+          rotation: -10,
+          duration: 1.2,
+        },
+        2.6,
+      );
 
       const arrivalTimeline = gsap.timeline({
         scrollTrigger: {
@@ -932,9 +944,8 @@ export default function Home() {
           <div className="cloud cloud-three [position:absolute] [color:white] [font-size:170px] [opacity:0.8] [bottom:0] [left:40%]">
             ☁
           </div>
-          <div className="airplane [position:absolute] [top:42%] [left:36%] [color:#ff914d] [transform:translateX(-500px)] [filter:drop-shadow(0_18px_12px_#5d91ac33)]">
-            <Plane size={115} strokeWidth={1.4} />
-            <span>PLOP</span>
+          <div aria-hidden="true" className="airplane [position:absolute] [top:42%] [left:36%] [width:min(420px,65vw)] [aspect-ratio:14/11] [pointer-events:none] [transform:translateX(-500px)] [filter:drop-shadow(0_18px_12px_#5d91ac33)]">
+            <StoryPlane />
           </div>
         </div>
 
@@ -1616,16 +1627,6 @@ export default function Home() {
           font-family: "Fredoka";
           font-size: 17px;
         }
-        .airplane span {
-          position: absolute;
-          font-family: "Fredoka";
-          font-weight: 700;
-          font-size: 13px;
-          color: white;
-          top: 49px;
-          left: 48px;
-          transform: rotate(-10deg);
-        }
         .home-door span {
           position: absolute;
           right: 10px;
@@ -1877,6 +1878,7 @@ export default function Home() {
           }
           .airplane {
             left: 15%;
+            top: 58%;
           }
           .house {
             transform: translateX(-50%) scale(0.75);
