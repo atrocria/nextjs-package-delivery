@@ -3,7 +3,6 @@
 import {
   ArrowRight,
   ArrowUpRight,
-  CheckCircle2,
   Clock3,
   MapPin,
   Menu,
@@ -16,7 +15,7 @@ import {
 } from "lucide-react";
 import HeroParcel, { FloatingParcelField } from "@/components/HeroParcel";
 import AccountControls from "@/components/AccountControls";
-import StoryPlane from "@/components/StoryPlane";
+import DeliveryJourney from "@/components/DeliveryJourney";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -236,8 +235,6 @@ export default function Home() {
   const dropElapsedRef = useRef(0);
   const packingRef = useRef<HTMLElement>(null);
   const truckRef = useRef<HTMLElement>(null);
-  const planeRef = useRef<HTMLElement>(null);
-  const arrivalRef = useRef<HTMLElement>(null);
   const floatingParcelFieldRef = useRef<HTMLDivElement>(null);
   const floatingParcelAnchor0 = useRef<HTMLDivElement>(null);
   const floatingParcelAnchor1 = useRef<HTMLDivElement>(null);
@@ -254,10 +251,8 @@ export default function Home() {
   useEffect(() => {
     const packingSection = packingRef.current;
     const truckSection = truckRef.current;
-    const planeSection = planeRef.current;
-    const arrivalSection = arrivalRef.current;
     const page = document.querySelector(".homepage");
-    if (!packingSection || !truckSection || !planeSection || !arrivalSection || !page) return;
+    if (!packingSection || !truckSection || !page) return;
 
     const ctx = gsap.context(() => {
       gsap.set(".packaging-parcel .parcel-fill-item", { opacity: 1, y: 0, scale: 1 });
@@ -349,58 +344,6 @@ export default function Home() {
       );
       truckTimeline.to(".truck-copy", { opacity: 1, y: 0, duration: 0.65 }, 0.8);
 
-      const planeTimeline = gsap.timeline({
-        scrollTrigger: {
-          trigger: planeSection,
-          start: "top 60%",
-          toggleActions: "play none none reverse",
-          invalidateOnRefresh: true,
-        },
-      });
-      planeTimeline.to(".sky-scene", { opacity: 1, duration: 0.5 }, 0.35);
-      planeTimeline.fromTo(
-        ".airplane",
-        { x: -500, y: 100, rotation: -8 },
-        { x: 0, y: 0, rotation: 0, duration: 1.6, ease: "power2.out" },
-        0.45,
-      );
-      planeTimeline.to(".cloud-one", { x: 280, duration: 2.2 }, 0.7);
-      planeTimeline.to(".cloud-two", { x: -260, duration: 2.2 }, 0.7);
-      planeTimeline.to(".plane-copy", { opacity: 1, y: 0, duration: 0.65 }, 1.15);
-      planeTimeline.to(
-        ".airplane",
-        {
-          x: (_, plane: HTMLElement) =>
-            Math.min(500, Math.max(0, planeSection.clientWidth - plane.offsetLeft - plane.offsetWidth - 40)),
-          y: -100,
-          rotation: -10,
-          duration: 1.2,
-        },
-        2.6,
-      );
-
-      const arrivalTimeline = gsap.timeline({
-        scrollTrigger: {
-          trigger: arrivalSection,
-          start: "top 60%",
-          toggleActions: "play none none reverse",
-        },
-      });
-      arrivalTimeline.to(".home-scene", { opacity: 1, duration: 0.5 }, 0.35);
-      arrivalTimeline.fromTo(
-        ".home-parcel",
-        { y: -350, rotation: -15, scale: 0.5 },
-        {
-          y: 0,
-          rotation: 0,
-          scale: 1,
-          duration: 1.4,
-          ease: "bounce.out",
-        },
-        0.5,
-      );
-      arrivalTimeline.to(".home-door", { rotationY: -90, duration: 0.7 }, 1.75);
-      arrivalTimeline.to(".final-copy", { opacity: 1, y: 0, duration: 0.7 }, 1.95);
     }, page);
 
     return () => ctx.revert();
@@ -929,84 +872,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section
-        className="plane-section story-section [position:relative] [overflow:hidden] [background:#e9f4f4] [isolation:isolate]"
-        ref={planeRef}
-        aria-labelledby="plane-heading"
-      >
-        <div className="sky-scene [position:absolute] [inset:0] [opacity:0] [background:linear-gradient(180deg,_#b6def3,_#f1f7ed)] [overflow:hidden]">
-          <div className="cloud cloud-one [position:absolute] [color:white] [font-size:170px] [opacity:0.8] [top:10%] [left:10%]">
-            ☁
-          </div>
-          <div className="cloud cloud-two [position:absolute] [color:white] [font-size:230px] [opacity:0.8] [top:55%] [right:10%]">
-            ☁
-          </div>
-          <div className="cloud cloud-three [position:absolute] [color:white] [font-size:170px] [opacity:0.8] [bottom:0] [left:40%]">
-            ☁
-          </div>
-          <div aria-hidden="true" className="airplane [position:absolute] [top:42%] [left:36%] [width:min(420px,65vw)] [aspect-ratio:14/11] [pointer-events:none] [transform:translateX(-500px)] [filter:drop-shadow(0_18px_12px_#5d91ac33)]">
-            <StoryPlane />
-          </div>
-        </div>
-
-        <div className="plane-copy scene-copy [position:absolute] [left:10%] [top:50%] [transform:translateY(-50%)] [z-index:5] [width:42%]">
-          <span className="eyebrow [display:inline-flex] [align-items:center] [gap:9px] [font-size:10px] [font-weight:800] [letter-spacing:2px] [color:#8c8679] [margin-bottom:23px]">
-            GOING THE EXTRA MILE
-          </span>
-          <h2 id="plane-heading">
-            Taking the
-            <br />
-            <span>scenic route.</span>
-          </h2>
-          <p>Some parcels just need to spread their wings.</p>
-        </div>
-      </section>
-
-      <section
-        className="arrival-section story-section [position:relative] [overflow:hidden] [background:#c6e6f3] [isolation:isolate]"
-        ref={arrivalRef}
-        aria-labelledby="arrival-heading"
-      >
-        <div className="home-scene [position:absolute] [inset:0] [opacity:0] [background:linear-gradient(#c6e6f3_0_72%,_#c8dfb3_72%)] [overflow:hidden]">
-          <div className="sun [position:absolute] [right:17%] [top:12%] [width:90px] [height:90px] [background:#ffd68c] [border-radius:50%]" />
-          <div className="house [position:absolute] [bottom:17%] [left:50%] [transform:translateX(-50%)] [width:330px] [height:310px]">
-            <div className="roof [position:absolute] [top:0] [left:-30px] [width:390px] [height:170px] [background:#d17d57] [clip-path:polygon(50%_0,_100%_100%,_0_100%)]" />
-            <div className="house-body [position:absolute] [bottom:0] [left:15px] [width:300px] [height:205px] [background:#fff1d9] [border:4px_solid_#e6d5b9]">
-              <div className="house-window [position:absolute] [top:40px] [left:27px] [width:65px] [height:70px] [background:#a7d9e8] [border:7px_solid_white] [border-radius:5px]" />
-              <div className="home-door [position:absolute] [bottom:0] [left:112px] [width:75px] [height:135px] [background:#ff914d] [border:5px_solid_#e8a06c] [transform-origin:left]">
-                <span />
-              </div>
-              <div className="house-window window-two [position:absolute] [top:40px] [width:65px] [height:70px] [background:#a7d9e8] [border:7px_solid_white] [border-radius:5px] [right:27px]" />
-            </div>
-          </div>
-          <div className="home-ground [position:absolute] [width:100%] [bottom:0] [height:18%] [background:#a6c78c]" />
-          <div className="home-parcel [position:absolute] [bottom:18%] [left:calc(50%_+_170px)] [z-index:5] [filter:drop-shadow(0_12px_10px_#71502b33)]">
-            <div className="mini-box [width:100px] [height:85px] [background:#c9915e] [border:3px_solid_#a8734b] [display:grid] [place-items:center] [color:white] [font-family:Fredoka] [font-size:20px]">
-              <span>PLOP.</span>
-            </div>
-          </div>
-        </div>
-
-        {/* FINAL TEXT */}
-        <div className="final-copy scene-copy [text-align:center] [left:10%] [width:42%] [top:50%] [transform:translateY(-50%)] [position:absolute] [z-index:5]">
-          <div className="success-icon [display:inline-grid] [place-items:center] [background:#e0efd8] [color:#669a61] [width:60px] [height:60px] [border-radius:50%] [margin-bottom:20px]">
-            <CheckCircle2 size={30} />
-          </div>
-          <span className="eyebrow [display:inline-flex] [align-items:center] [gap:9px] [font-size:10px] [font-weight:800] [letter-spacing:2px] [color:#8c8679] [margin-bottom:23px]">
-            MISSION ACCOMPLISHED
-          </span>
-          <h2 id="arrival-heading">
-            <span>Plop!</span> It&apos;s here.
-          </h2>
-          <p>Your parcel made it. Delivered with a little bit of joy.</p>
-          <a
-            href="#tracking"
-            className="button-primary [background:var(--orange)] [color:white] [box-shadow:0_8px_22px_#ff914d33]"
-          >
-            Send another parcel <ArrowRight size={18} />
-          </a>
-        </div>
-      </section>
+      <DeliveryJourney />
 
       {/* SERVICES */}
       <section
@@ -1616,9 +1482,7 @@ export default function Home() {
         }
         .gather-copy,
         .seal-copy,
-        .truck-copy,
-        .plane-copy,
-        .final-copy {
+        .truck-copy {
           opacity: 0;
           transform: translateY(50px);
           pointer-events: none;
@@ -1626,19 +1490,6 @@ export default function Home() {
         .shipping-label strong {
           font-family: "Fredoka";
           font-size: 17px;
-        }
-        .home-door span {
-          position: absolute;
-          right: 10px;
-          top: 65px;
-          width: 7px;
-          height: 7px;
-          background: white;
-          border-radius: 50%;
-        }
-        .final-copy .button-primary {
-          margin-top: 20px;
-          pointer-events: auto;
         }
         .scroll-chevron {
           color: var(--orange);
@@ -1867,33 +1718,13 @@ export default function Home() {
           }
           .truck-copy,
           .gather-copy,
-          .seal-copy,
-          .plane-copy {
+          .seal-copy {
             top: 20%;
           }
           .delivery-truck {
             left: 5%;
             transform: translateX(-500px) scale(0.8);
             transform-origin: bottom left;
-          }
-          .airplane {
-            left: 15%;
-            top: 58%;
-          }
-          .house {
-            transform: translateX(-50%) scale(0.75);
-            transform-origin: bottom center;
-          }
-          .home-parcel {
-            left: calc(50% + 95px);
-          }
-          .final-copy {
-            top: 27%;
-            width: 90%;
-            left: 5%;
-          }
-          .final-copy h2 {
-            font-size: 48px;
           }
           .section-pad {
             padding: 80px 6%;
