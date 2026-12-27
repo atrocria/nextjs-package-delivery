@@ -850,7 +850,7 @@ export default function DeliveryPage() {
           box-sizing: border-box;
           width: 100%;
           height: calc(100dvh - var(--navbar-height));
-          min-height: 480px;
+          min-height: 580px;
           overflow: hidden;
           padding: 14px clamp(14px, 3vw, 44px);
           background:
@@ -934,7 +934,7 @@ export default function DeliveryPage() {
         .shipping-progress-fill { height: 100%; background: var(--ship-orange); transition: width .35s ease; }
         .shipping-step {
           display: flex; min-width: 0; align-items: center; flex-direction: column; gap: 4px;
-          color: #999287; font-size: 10px; font-weight: 600; text-align: center;
+          color: #726c63; font-size: 13px; font-weight: 600; text-align: center;
           transition: color .2s;
         }
         .shipping-step.active, .shipping-step.complete { color: var(--ship-dark); }
@@ -981,7 +981,7 @@ export default function DeliveryPage() {
         .parcel-cursor-arrow { position: absolute; left: 50%; bottom: 0; color: #ff914d; transform: translateX(-50%); font: 700 30px/24px "DM Sans", sans-serif; }
         .map-zoom-controls { position: absolute; z-index: 5; top: 12px; right: 12px; display: grid; gap: 6px; }
         .map-zoom-controls button {
-          display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
+          display: grid; place-items: center; width: 42px; height: 42px; padding: 0;
           border: 0; border-radius: 10px; background: rgba(225,226,224,.9); color: #55524b;
           box-shadow: 0 2px 8px rgba(50,45,38,.12); cursor: pointer;
         }
@@ -992,7 +992,7 @@ export default function DeliveryPage() {
         .shipping-card-heading p { color: var(--ship-muted); font-size: 12px; margin: 0; }
         .shipping-route-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
         .shipping-route-fields .shipping-field { gap: 6px; font: 600 19px/1.1 "Fredoka", sans-serif; color: #292923; }
-        .shipping-route-fields .shipping-field input { height: 48px; border-radius: 13px; padding: 11px 12px; font: 500 13px "DM Sans", sans-serif; }
+        .shipping-route-fields .shipping-field input { height: 48px; border-radius: 13px; padding: 11px 12px; font: 500 16px "DM Sans", sans-serif; }
         .shipping-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
         .shipping-input-wrap { position: relative; display: block; }
         .shipping-input-wrap input { width: 100%; box-sizing: border-box; }
@@ -1035,18 +1035,18 @@ export default function DeliveryPage() {
         .shipping-info-tip { right: auto; left: -4px; top: calc(100% + 8px); width: max-content; max-width: min(220px, 60vw); white-space: normal; line-height: 1.35; font-weight: 500; text-transform: none; letter-spacing: 0; transform-origin: top left; }
         .shipping-info-tip::before { right: auto; left: 8px; }
         .shipping-info:hover .shipping-info-tip, .shipping-info:focus-visible .shipping-info-tip { opacity: 1; transform: none; }
-        .shipping-field-hint { color: #8d877c; font-size: 10px; font-weight: 500; }
-        .shipping-field { display: flex; min-width: 0; flex-direction: column; gap: 5px; color: #655f55; font-size: 11px; font-weight: 700; }
+        .shipping-field-hint { color: #71695e; font-size: 12px; font-weight: 500; }
+        .shipping-field { display: flex; min-width: 0; flex-direction: column; gap: 5px; color: #514b43; font-size: 14px; font-weight: 700; }
         .shipping-field input, .shipping-field textarea, .shipping-field select {
-          width: 100%; height: 42px; box-sizing: border-box; border: 1px solid #e8e2d9;
+          width: 100%; height: 44px; min-height: 42px; box-sizing: border-box; border: 1px solid #e8e2d9;
           border-radius: 11px; padding: 9px 11px; color: #292923; background: #f7f6f3;
-          font: 500 13px "DM Sans", sans-serif; outline: none;
+          font: 500 16px "DM Sans", sans-serif; outline: none;
           transition: border-color .2s, box-shadow .2s;
         }
         .shipping-field input:focus, .shipping-field textarea:focus, .shipping-field select:focus {
           border-color: #ff914d; box-shadow: 0 0 0 3px rgba(255,145,77,.12);
         }
-        .shipping-field input::placeholder { color: #aaa59b; }
+        .shipping-field input::placeholder { color: #777168; }
         .shipping-note { color: var(--ship-muted); font-size: 11px; line-height: 1.5; margin: auto 0 0; padding-top: 16px; }
         .shipping-payment-label { margin: 12px 0 0; color: #716b61; font-size: 11px; font-weight: 700; }
         .shipping-stage-content { flex: 1; min-height: 0; }
@@ -1054,7 +1054,7 @@ export default function DeliveryPage() {
         .shipping-button {
           display: inline-flex; align-items: center; justify-content: center; gap: 8px;
           min-height: 42px; border: 0; border-radius: 999px; padding: 0 19px;
-          background: #ff914d; color: #fff; font: 700 13px "DM Sans", sans-serif;
+          background: #ff914d; color: #fff; font: 700 16px "DM Sans", sans-serif;
           cursor: pointer; box-shadow: 0 6px 18px rgba(255,145,77,.22);
         }
         .shipping-button.secondary { color: #55524b; background: #f4f0e9; box-shadow: none; }
@@ -1081,10 +1081,10 @@ export default function DeliveryPage() {
           .shipping-route-fields .shipping-field input { height: 44px; }
           .shipping-card { padding: 14px; }
           .shipping-fields { gap: 14px 9px; }
-          .shipping-field input, .shipping-field select { height: 39px; padding: 8px; font-size: 12px; }
+          .shipping-field input, .shipping-field select { height: 39px; padding: 8px; font-size: 16px; }
         }
         @media (max-width: 640px) {
-          .shipping-page { height: calc(100dvh - 128px); padding: 9px 10px; }
+          .shipping-page { height: calc(100dvh - 128px); min-height: 740px; padding: 9px 10px; }
           .shipping-wrap { grid-template-rows: 56px minmax(0, 1fr); gap: 7px; }
           .shipping-topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
           .shipping-brand-pill { width: 136px; height: 40px; border-radius: 12px; padding: 0 7px 0 11px; }
@@ -1102,20 +1102,20 @@ export default function DeliveryPage() {
           .map-hint small { font-size: 8px; }
           .shipping-route-fields { gap: 8px; margin-bottom: 10px; }
           .shipping-route-fields .shipping-field { gap: 4px; font-size: 16px; }
-          .shipping-route-fields .shipping-field input { height: 39px; padding: 7px; font-size: 11px; }
+          .shipping-route-fields .shipping-field input { height: 39px; padding: 7px; font-size: 16px; }
           .shipping-card-heading { margin-bottom: 9px; }
           .shipping-card-heading h2 { font-size: 20px; }
           .shipping-card-heading p { font-size: 11px; }
           .shipping-fields { gap: 10px 9px; }
-          .shipping-field { gap: 3px; font-size: 10px; }
-          .shipping-field input, .shipping-field select { height: 35px; border-radius: 9px; padding: 6px 8px; font-size: 11px; }
+          .shipping-field { gap: 3px; font-size: 13px; }
+          .shipping-field input, .shipping-field select { height: 35px; border-radius: 9px; padding: 6px 8px; font-size: 16px; }
           .shipping-note { margin-top: 0; padding-top: 7px; font-size: 10px; }
           .shipping-actions { margin-top: 8px; }
-          .shipping-button { min-height: 37px; padding: 0 13px; font-size: 12px; }
+          .shipping-button { min-height: 44px; padding: 0 13px; font-size: 15px; }
           .shipping-input-actions { padding-top: 9px; }
           .shipping-error-slot { flex-basis: 52px; }
           .shipping-error { padding: 6px 8px; font-size: 10px; }
-          .shipping-button-square { min-height: 38px; }
+          .shipping-button-square { min-height: 44px; }
           .shipping-payment-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 8px 0; }
           .shipping-payment-option { gap: 6px; padding: 9px; font-size: 10px; }
           .shipping-review { gap: 6px; margin: 8px 0; }
@@ -1152,8 +1152,8 @@ export default function DeliveryPage() {
           .shipping-actions { margin-top: 5px; }
           .shipping-input-actions { padding-top: 6px; }
           .shipping-route-fields .shipping-field input { height: 36px; }
-          .shipping-button { min-height: 33px; }
-          .shipping-button-square { min-height: 36px; }
+          .shipping-button { min-height: 44px; }
+          .shipping-button-square { min-height: 44px; }
         }
       `}</style>
 

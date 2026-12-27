@@ -1,113 +1,81 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useRef, useState } from "react";
+import useSceneProgress from "./useSceneProgress";
+import useSectionActive from "./useSectionActive";
 
-gsap.registerPlugin(ScrollTrigger);
+const FPS = 24;
 
 export default function DeliveryJourney() {
-  const sectionRef = useRef<HTMLElement>(null);
+  const track = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const confirmation = useRef<HTMLDivElement>(null);
+  const active = useSectionActive(stage);
+  const flightProgress = useRef(0);
   const [videoFailed, setVideoFailed] = useState(false);
 
-  useEffect(() => {
-    const section = sectionRef.current;
+  // Let an in-flight seek finish, then go straight to the most recent frame.
+  function seek() {
     const video = videoRef.current;
-    if (!section || !video) return;
+    if (!active || !video || video.seeking || !Number.isFinite(video.duration)) return;
+    const lastFrame = Math.max(0, Math.round(video.duration * FPS) - 1);
+    const sideView = Math.min(2 * FPS, lastFrame);
+    const p = flightProgress.current;
+    const frame = p < 0.3
+      ? (p / 0.3) * sideView
+      : sideView + Math.min(1, (p - 0.3) / 0.48) * (lastFrame - sideView);
+    const time = Math.round(frame) / FPS;
+    if (Math.abs(video.currentTime - time) >= 0.5 / FPS) video.currentTime = time;
+  }
 
-    let progress = 0;
-    const seek = () => {
-      if (!Number.isFinite(video.duration) || video.duration <= 0) return;
-      const lastFrame = Math.max(0, video.duration - 1 / 24);
-      const planeSideView = Math.min(2, lastFrame);
-      video.currentTime = progress < 0.25
-        ? (progress / 0.25) * planeSideView
-        : planeSideView + Math.min((progress - 0.25) / 0.53, 1) * (lastFrame - planeSideView);
-    };
-    video.addEventListener("loadedmetadata", seek);
+  useSceneProgress(track, active, (progress, reduced) => {
+    const p = reduced ? 1 : progress;
+    // The plane turns side-on at two seconds. Leave the last part for the receipt.
+    flightProgress.current = p;
     seek();
-
-    const media = gsap.matchMedia();
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      const timeline = gsap.timeline({ paused: true });
-      timeline.fromTo(
-        ".journey-confirmation",
-        { autoAlpha: 0, y: 30, scale: 0.95 },
-        { autoAlpha: 1, y: 0, scale: 1, duration: 0.12 },
-        0.78,
-      );
-      timeline.fromTo(
-        ".journey-confirmation-plane",
-        { x: -110, y: 90, rotation: -20 },
-        { x: 0, y: 0, rotation: 0, duration: 0.14, ease: "power2.out" },
-        0.86,
-      );
-      // Keep timeline progress aligned with the entire scroll distance.
-      timeline.to({}, { duration: 0.001 }, 0.999);
-
-      const trigger = ScrollTrigger.create({
-        trigger: section,
-        start: "top top",
-        end: "+=600%",
-        pin: true,
-        onUpdate: (self) => {
-          progress = self.progress;
-          seek();
-          timeline.progress(progress);
-        },
-        onRefresh: (self) => {
-          progress = self.progress;
-          seek();
-          timeline.progress(progress);
-        },
-      });
-
-      return () => {
-        trigger.kill();
-        timeline.kill();
-      };
-    }, section);
-    media.add("(prefers-reduced-motion: reduce)", () => {
-      progress = 1;
-      seek();
-      gsap.set(".journey-confirmation", { autoAlpha: 1, y: 0, scale: 1 });
-      gsap.set(".journey-confirmation-plane", { x: 0, y: 0, rotation: 0 });
-    }, section);
-
-    return () => {
-      video.removeEventListener("loadedmetadata", seek);
-      media.revert();
-    };
-  }, []);
+    const card = confirmation.current;
+    if (!card) return;
+    const reveal = Math.min(1, Math.max(0, (p - 0.76) / 0.2));
+    card.style.visibility = reveal ? "visible" : "hidden";
+    card.style.opacity = String(reveal);
+    card.style.transform = `translateY(${(1 - reveal) * 24}px)`;
+  });
 
   return (
-    <section ref={sectionRef} className="delivery-journey" aria-label="Your parcel's journey">
-      <video
-        ref={videoRef}
-        className="journey-video"
-        src="/models/delivery-journey.mp4"
-        poster="/models/delivery-journey-poster.jpg"
-        preload="auto"
-        muted
-        playsInline
-        aria-hidden="true"
-        onError={() => setVideoFailed(true)}
-      />
-      {videoFailed && <p className="journey-video-error" role="status">The journey animation could not be loaded.</p>}
-      <div className="journey-confirmation-position">
-        <div className="journey-confirmation">
-          <div className="journey-confirmation-icon" aria-hidden="true">
-            <span className="journey-confirmation-plane">✈️</span>
+    <section ref={track} className="journey-track" aria-label="Your parcel's journey">
+      <div ref={stage} className="delivery-journey">
+        <video
+          ref={videoRef}
+          className="journey-video"
+          src="/models/delivery-journey.mp4"
+          poster="/models/delivery-journey-poster.jpg"
+          preload="metadata"
+          muted
+          playsInline
+          aria-hidden="true"
+          onLoadedMetadata={seek}
+          onSeeked={seek}
+          onError={() => setVideoFailed(true)}
+        />
+        {videoFailed && <p className="journey-video-error" role="status">The journey animation could not be loaded.</p>}
+        <div className="journey-confirmation-position">
+          <div ref={confirmation} className="journey-confirmation">
+            <div className="journey-confirmation-icon" aria-hidden="true">✈️</div>
+            <h2>Delivery complete</h2>
+            <Link href="/shipping">Deliver your parcel</Link>
           </div>
-          <h2>Delivery complete</h2>
-          <Link href="/shipping">Deliver your parcel</Link>
         </div>
       </div>
       <style jsx>{`
+        .journey-track { height: 310svh; }
+        @media (prefers-reduced-motion: reduce) {
+          .journey-track { height: 100svh; }
+        }
         .delivery-journey {
-          position: relative;
+          position: sticky;
+          top: 0;
           height: 100vh;
           height: 100svh;
           overflow: hidden;
@@ -157,9 +125,6 @@ export default function DeliveryJourney() {
           place-items: center;
           border-radius: 50%;
           background: #1c1c19;
-        }
-        .journey-confirmation-plane {
-          display: block;
           font-size: 58px;
           line-height: 1;
         }

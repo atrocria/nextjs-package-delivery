@@ -10,420 +10,23 @@ import {
   PackageCheck,
   Plane,
   ShieldCheck,
-  SlidersHorizontal,
   Truck,
 } from "lucide-react";
 import HeroParcel, { FloatingParcelField } from "@/components/HeroParcel";
 import AccountControls from "@/components/AccountControls";
 import DeliveryJourney from "@/components/DeliveryJourney";
+import ParcelOpening from "@/components/ParcelOpening";
+import useSectionActive from "@/components/useSectionActive";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import gsap from "gsap";
-
-gsap.registerPlugin(ScrollTrigger);
-
-const BOX_ROTATIONS = {
-  floating: { x: 0, y: -90, z: 0 },
-  bouncing: { x: 61, y: -79, z: 16 },
-} as const;
-
-const DROP_LANDING_ROTATION = { x: 0, y: -90, z: 0 } as const;
-const DROP_DELAY_SECONDS = 0.42;
-const DROP_DURATION_SECONDS = 0.52;
-
-type HeroParcelId = "floating" | "float-b" | "float-c" | "float-d" | "float-e" | "main";
-type ParcelDebugSettings = {
-  rotationX: number;
-  rotationY: number;
-  rotationZ: number;
-  scale: number;
-  offsetX: number;
-  offsetY: number;
-};
-
-type ParcelControl = {
-  key: keyof ParcelDebugSettings;
-  label: string;
-  min: number;
-  max: number;
-  step: number;
-  suffix: string;
-};
-
-const PARCEL_CONTROLS: ParcelControl[] = [
-  { key: "rotationX", label: "Rotate X", min: -180, max: 180, step: 1, suffix: "°" },
-  { key: "rotationY", label: "Rotate Y", min: -180, max: 180, step: 1, suffix: "°" },
-  { key: "rotationZ", label: "Rotate Z", min: -180, max: 180, step: 1, suffix: "°" },
-  { key: "scale", label: "Scale", min: 0.5, max: 2, step: 0.05, suffix: "×" },
-  { key: "offsetX", label: "Move X", min: -15, max: 15, step: 1, suffix: "%" },
-  { key: "offsetY", label: "Move Y", min: -15, max: 15, step: 1, suffix: "%" },
-];
-
-const HERO_PARCEL_POSITIONS: Record<
-  HeroParcelId,
-  { top: string; horizontal: string; side: "left" | "right" }
-> = {
-  floating: {
-    top: "--floating-parcel-top",
-    horizontal: "--floating-parcel-left",
-    side: "left",
-  },
-  "float-b": {
-    top: "--floating-parcel-b-top",
-    horizontal: "--floating-parcel-b-left",
-    side: "left",
-  },
-  "float-c": {
-    top: "--floating-parcel-c-top",
-    horizontal: "--floating-parcel-c-left",
-    side: "left",
-  },
-  "float-d": {
-    top: "--floating-parcel-d-top",
-    horizontal: "--floating-parcel-d-left",
-    side: "left",
-  },
-  "float-e": {
-    top: "--floating-parcel-e-top",
-    horizontal: "--floating-parcel-e-right",
-    side: "right",
-  },
-  main: {
-    top: "--hero-parcel-top",
-    horizontal: "--hero-parcel-right",
-    side: "right",
-  },
-};
-
-const INITIAL_HERO_PARCELS: Record<HeroParcelId, ParcelDebugSettings> = {
-  floating: {
-    rotationX: BOX_ROTATIONS.floating.x,
-    rotationY: BOX_ROTATIONS.floating.y,
-    rotationZ: BOX_ROTATIONS.floating.z,
-    scale: 1,
-    offsetX: 0,
-    offsetY: 0,
-  },
-  "float-b": {
-    rotationX: -141,
-    rotationY: -53,
-    rotationZ: -70,
-    scale: 1.3,
-    offsetX: 0,
-    offsetY: 0,
-  },
-  "float-c": {
-    rotationX: -63,
-    rotationY: 35,
-    rotationZ: -173,
-    scale: 1.05,
-    offsetX: 1,
-    offsetY: -6,
-  },
-  "float-d": {
-    rotationX: 26,
-    rotationY: -68,
-    rotationZ: 4,
-    scale: 0.85,
-    offsetX: 2,
-    offsetY: -2,
-  },
-  "float-e": {
-    rotationX: 29,
-    rotationY: -180,
-    rotationZ: -14,
-    scale: 0.8,
-    offsetX: 2,
-    offsetY: 0,
-  },
-  main: {
-    rotationX: BOX_ROTATIONS.bouncing.x,
-    rotationY: BOX_ROTATIONS.bouncing.y,
-    rotationZ: BOX_ROTATIONS.bouncing.z,
-    scale: 1.05,
-    offsetX: 1,
-    offsetY: -10,
-  },
-};
-
-const PARCEL_CONTROL_TARGETS: { id: HeroParcelId; label: string }[] = [
-  { id: "main", label: "Hero parcel" },
-  { id: "floating", label: "Floating parcel 1" },
-  { id: "float-b", label: "Floating parcel 2" },
-  { id: "float-c", label: "Floating parcel 3" },
-  { id: "float-d", label: "Floating parcel 4" },
-  { id: "float-e", label: "Floating parcel 5" },
-];
-
-const RETURN_TO_HERO_SESSION_KEY = "plop-return-to-hero";
-
-function restoreHeroAfterShipping() {
-  if (typeof window === "undefined") return;
-  if (sessionStorage.getItem(RETURN_TO_HERO_SESSION_KEY) !== "true") {
-    window.history.scrollRestoration = "auto";
-    return;
-  }
-
-  sessionStorage.removeItem(RETURN_TO_HERO_SESSION_KEY);
-  window.history.scrollRestoration = "manual";
-  window.history.replaceState(
-    window.history.state,
-    "",
-    `${window.location.pathname}${window.location.search}`,
-  );
-  window.scrollTo(0, 0);
-  window.location.reload();
-}
-
-if (typeof window !== "undefined") {
-  if (sessionStorage.getItem(RETURN_TO_HERO_SESSION_KEY) !== "true") {
-    window.history.scrollRestoration = "auto";
-  }
-  window.addEventListener("pageshow", restoreHeroAfterShipping);
-  window.addEventListener("popstate", restoreHeroAfterShipping);
-}
-
-function getParcelPlacementStyle(id: HeroParcelId, settings: ParcelDebugSettings) {
-  const position = HERO_PARCEL_POSITIONS[id];
-  const top = `calc(var(${position.top}) + ${settings.offsetY}%)`;
-  const horizontal = `calc(var(${position.horizontal}) ${position.side === "left" ? "+" : "-"} ${settings.offsetX}%)`;
-
-  const placement =
-    position.side === "left" ? { top, left: horizontal } : { top, right: horizontal };
-  return id === "main" ? placement : { ...placement, transform: `scale(${settings.scale})` };
-}
-
-function ParcelIllustration({
-  className,
-  withContents = false,
-}: {
-  className: string;
-  withContents?: boolean;
-}) {
-  return (
-    <div className={`parcel-illustration ${className}`}>
-      <div className="parcel-flap flap-left" />
-      <div className="parcel-flap flap-right" />
-      <div className="parcel-flap flap-back" />
-      <div className="parcel-face">
-        {withContents && (
-          <div className="parcel-contents" aria-hidden="true">
-            <span className="parcel-fill-item fill-item-one" />
-            <span className="parcel-fill-item fill-item-two" />
-            <span className="parcel-fill-item fill-item-three" />
-          </div>
-        )}
-        <div className="tape-strip" />
-        <div className="shipping-label">
-          <strong>PLOP.</strong>
-          <span>TO: SOMEWHERE NICE</span>
-          <div className="barcode">|||| ||| || ||||</div>
-        </div>
-        <span className="parcel-mark">HANDLE WITH CARE ♡</span>
-      </div>
-    </div>
-  );
-}
 
 export default function Home() {
   const router = useRouter();
-  const dropPanelRef = useRef<HTMLElement>(null);
-  const dropParcelRef = useRef<HTMLDivElement>(null);
-  const dropElapsedRef = useRef(0);
-  const packingRef = useRef<HTMLElement>(null);
-  const truckRef = useRef<HTMLElement>(null);
-  const floatingParcelFieldRef = useRef<HTMLDivElement>(null);
-  const floatingParcelAnchor0 = useRef<HTMLDivElement>(null);
-  const floatingParcelAnchor1 = useRef<HTMLDivElement>(null);
-  const floatingParcelAnchor2 = useRef<HTMLDivElement>(null);
-  const floatingParcelAnchor3 = useRef<HTMLDivElement>(null);
-  const floatingParcelAnchor4 = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLDivElement>(null);
+  const heroActive = useSectionActive(heroRef);
   const [tracking, setTracking] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [dropAnimationComplete, setDropAnimationComplete] = useState(false);
-  const dropAnimationCompleteRef = useRef(false);
-  const floatingParcelPointerRef = useRef<{ x: number; y: number } | null>(null);
-  const [heroParcelSettings, setHeroParcelSettings] = useState(INITIAL_HERO_PARCELS);
-
-  useEffect(() => {
-    const packingSection = packingRef.current;
-    const truckSection = truckRef.current;
-    const page = document.querySelector(".homepage");
-    if (!packingSection || !truckSection || !page) return;
-
-    const ctx = gsap.context(() => {
-      gsap.set(".packaging-parcel .parcel-fill-item", { opacity: 1, y: 0, scale: 1 });
-      const packagingTimeline = gsap.timeline({
-        scrollTrigger: {
-          trigger: packingSection,
-          start: "top 60%",
-          toggleActions: "play none none reverse",
-        },
-      });
-      packagingTimeline.to(
-        ".gather-copy",
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.65,
-        },
-        0.45,
-      );
-      packagingTimeline.to(
-        ".packaging-parcel",
-        {
-          opacity: 1,
-          scale: 1,
-          rotation: 0,
-          duration: 0.9,
-          ease: "back.out(1.2)",
-        },
-        0.2,
-      );
-      packagingTimeline.to(
-        ".packaging-parcel .parcel-flap",
-        {
-          rotateX: 0,
-          duration: 0.65,
-          stagger: 0.12,
-        },
-        1,
-      );
-      packagingTimeline.to(
-        ".gather-copy",
-        {
-          opacity: 0,
-          y: -30,
-          duration: 0.4,
-        },
-        1.6,
-      );
-      packagingTimeline.to(
-        ".seal-copy",
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.6,
-        },
-        1.8,
-      );
-      packagingTimeline.to(
-        ".packaging-parcel .tape-strip",
-        {
-          scaleX: 1,
-          duration: 0.7,
-        },
-        1.85,
-      );
-      packagingTimeline.to(
-        ".packaging-parcel .shipping-label",
-        {
-          scale: 1,
-          rotation: -4,
-          duration: 0.6,
-        },
-        2.15,
-      );
-
-      const truckTimeline = gsap.timeline({
-        scrollTrigger: {
-          trigger: truckSection,
-          start: "top 60%",
-          toggleActions: "play none none reverse",
-        },
-      });
-      truckTimeline.to(".truck-scene", { opacity: 1, duration: 0.5 }, 0.35);
-      truckTimeline.fromTo(
-        ".delivery-truck",
-        { x: -650 },
-        { x: 0, duration: 1.1, ease: "power2.out" },
-        0.45,
-      );
-      truckTimeline.to(".truck-copy", { opacity: 1, y: 0, duration: 0.65 }, 0.8);
-
-    }, page);
-
-    return () => ctx.revert();
-  }, []);
-
-  useEffect(() => {
-    const section = dropPanelRef.current;
-    const parcel = dropParcelRef.current;
-    if (!section || !parcel) return;
-    const openingParcel = section.querySelector(".drop-opening-parcel");
-    const copy = section.querySelector(".drop-panel-copy");
-    if (!(openingParcel instanceof HTMLElement) || !(copy instanceof HTMLElement)) return;
-
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion) {
-      gsap.set(parcel, { y: 0, scale: 1, opacity: 0, rotation: 0 });
-      gsap.set(openingParcel, { y: 0, scale: 1, opacity: 1, rotation: 0 });
-      gsap.set(copy, { y: 0, opacity: 1 });
-      gsap.set(section.querySelectorAll(".parcel-fill-item"), { y: 0, scale: 1, opacity: 1 });
-      const frame = window.requestAnimationFrame(() => setDropAnimationComplete(true));
-      return () => window.cancelAnimationFrame(frame);
-    }
-
-    const ctx = gsap.context(() => {
-      gsap.set(parcel, { y: "-78vh", scale: 0.76, opacity: 0, rotation: 0 });
-      gsap.set(openingParcel, { y: 30, scale: 0.65, opacity: 0, rotation: -8 });
-      const timeline = gsap.timeline({
-        scrollTrigger: {
-          trigger: section,
-          start: "top top",
-          end: "+=1000",
-          refreshPriority: 1,
-          scrub: 0.5,
-          pin: true,
-          anticipatePin: 1,
-          snap: {
-            snapTo: [0, 0.45, 1],
-            delay: 1.45,
-            duration: { min: 0.25, max: 0.65 },
-            ease: "power1.inOut",
-          },
-        },
-      });
-      timeline.to(parcel, {
-        y: 0,
-        scale: 1,
-        opacity: 1,
-        duration: DROP_DURATION_SECONDS,
-        delay: DROP_DELAY_SECONDS,
-        ease: "power4.in",
-      });
-      timeline.to(parcel, { y: -16, duration: 0.09, ease: "power2.out" });
-      timeline.to(parcel, { y: 0, duration: 0.12, ease: "power2.in" });
-      timeline.to(parcel, { rotation: 2.5, duration: 0.055, ease: "power2.out" }, "<");
-      timeline.to(parcel, { rotation: 0, duration: 0.12, ease: "power2.inOut" });
-      timeline.to(parcel, { opacity: 0, scale: 0.82, duration: 0.3 }, 1.25);
-      timeline.to(openingParcel, { y: 0, scale: 1, opacity: 1, rotation: 0, duration: 0.45 }, 1.25);
-      timeline.to(copy, { opacity: 1, y: 0, duration: 0.55 }, 1.3);
-      timeline.fromTo(
-        ".drop-opening-parcel .parcel-fill-item",
-        { opacity: 0, y: -38, scale: 0.55 },
-        { opacity: 1, y: 0, scale: 1, duration: 0.38, stagger: 0.18, ease: "power2.out" },
-        1.85,
-      );
-      timeline.eventCallback("onUpdate", () => {
-        dropElapsedRef.current = timeline.time();
-        const isComplete = timeline.progress() >= 1;
-        if (dropAnimationCompleteRef.current !== isComplete) {
-          dropAnimationCompleteRef.current = isComplete;
-          setDropAnimationComplete(isComplete);
-        }
-      });
-    }, section);
-
-    return () => {
-      ctx.revert();
-      dropElapsedRef.current = 0;
-      dropAnimationCompleteRef.current = false;
-    };
-  }, []);
 
   function handleTracking(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -433,444 +36,119 @@ export default function Home() {
     }
   }
 
-  function moveFloatingParcel(anchor: HTMLDivElement, deltaX: number, deltaY: number) {
-    const field = floatingParcelFieldRef.current;
-    if (!field) return;
-
-    const fieldBounds = field.getBoundingClientRect();
-    if (fieldBounds.width === 0 || fieldBounds.height === 0) return;
-
-    const anchorBounds = anchor.getBoundingClientRect();
-    const nextLeft = Math.min(
-      fieldBounds.right - anchorBounds.width,
-      Math.max(fieldBounds.left, anchorBounds.left + deltaX),
-    );
-    const nextTop = Math.min(
-      fieldBounds.bottom - anchorBounds.height,
-      Math.max(fieldBounds.top, anchorBounds.top + deltaY),
-    );
-    const appliedDeltaX = nextLeft - anchorBounds.left;
-    const appliedDeltaY = nextTop - anchorBounds.top;
-
-    if (appliedDeltaX === 0 && appliedDeltaY === 0) return;
-
-    setHeroParcelSettings((settings) => ({
-      ...settings,
-      floating: {
-        ...settings.floating,
-        offsetX: settings.floating.offsetX + (appliedDeltaX / fieldBounds.width) * 100,
-        offsetY: settings.floating.offsetY + (appliedDeltaY / fieldBounds.height) * 100,
-      },
-    }));
-  }
-
-  function handleFloatingParcelPointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (e.button !== 0) return;
-    floatingParcelPointerRef.current = { x: e.clientX, y: e.clientY };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  }
-
-  function handleFloatingParcelPointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    const previous = floatingParcelPointerRef.current;
-    if (!previous) return;
-
-    const deltaX = e.clientX - previous.x;
-    const deltaY = e.clientY - previous.y;
-    floatingParcelPointerRef.current = { x: e.clientX, y: e.clientY };
-    moveFloatingParcel(e.currentTarget, deltaX, deltaY);
-  }
-
-  function handleFloatingParcelPointerUp() {
-    floatingParcelPointerRef.current = null;
-  }
-
-  function handleFloatingParcelKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    const movementByKey: Record<string, { x: number; y: number }> = {
-      ArrowDown: { x: 0, y: 12 },
-      ArrowLeft: { x: -12, y: 0 },
-      ArrowRight: { x: 12, y: 0 },
-      ArrowUp: { x: 0, y: -12 },
-    };
-    const movement = movementByKey[e.key];
-    if (!movement) return;
-
-    e.preventDefault();
-    moveFloatingParcel(e.currentTarget, movement.x, movement.y);
-  }
-
   return (
-    <main className="homepage">
-      {/* NAVIGATION */}
-      <nav className="navbar [height:82px] [padding:0_7%] [display:flex] [align-items:center] [justify-content:space-between] [background:var(--cream)] [position:relative] [z-index:50]">
-        <a
-          href="#"
-          className="logo [font-family:Fredoka,sans-serif] [font-size:37px] [font-weight:700] [letter-spacing:-2px]"
-        >
-          plop<span>.</span>
-        </a>
-
-        <div
-          id="primary-navigation"
-          className={`nav-links ${menuOpen ? "open" : ""}`}
-        >
-          <Link href="/shipping" onClick={() => setMenuOpen(false)}>
-            Send a package
-          </Link>
-          <a href="#tracking" onClick={() => setMenuOpen(false)}>
-            Track parcel
-          </a>
-          <a href="#about" onClick={() => setMenuOpen(false)}>
-            About us
-          </a>
-        </div>
-
-        <AccountControls variant="home" />
-
-        <button
-          className="mobile-menu [display:none]"
-          onClick={() => setMenuOpen(!menuOpen)}
-          aria-label="Toggle navigation"
-          aria-expanded={menuOpen}
-          aria-controls="primary-navigation"
-        >
-          <Menu />
-        </button>
-      </nav>
-
-      {/* HERO */}
-      <section
-        className="hero-section [position:relative] [overflow:hidden] [background:var(--cream)] [isolation:isolate]"
-      >
-        <div
-          className="journey-background [position:absolute] [inset:0] [z-index:-1]"
-          style={{
-            background:
-              "radial-gradient(ellipse at 50% 45%, #fff 0%, transparent 65%), radial-gradient(ellipse at 85% 15%, #fce5cf 0%, transparent 35%)",
-          }}
-        />
-
-        <div className="hero-copy scene-copy [position:absolute] [left:10%] [top:50%] [transform:translateY(-50%)] [z-index:5] [width:42%]">
-          <span className="eyebrow [display:inline-flex] [align-items:center] [gap:9px] [font-size:10px] [font-weight:800] [letter-spacing:2px] [color:#8c8679] [margin-bottom:23px]">
-            <span className="live-dot [width:7px] [height:7px] [background:#77b77c] [border-radius:50%] [box-shadow:0_0_0_5px_#77b77c22]" />{" "}
-            Plop your parcel, ANYWHERE!
-          </span>
-
-          <h1>
-            Your parcels
-            <br />
-            have places <span>to be.</span>
-          </h1>
-
-          <p>
-            Send it. Track it. Plop it.
-            <br />
-            Deliveries made a little more delightful.
-          </p>
-
-          <div className="hero-actions [display:flex] [gap:12px] [flex-wrap:wrap]">
-            <a
-              href="/shipping"
-              onClick={() => sessionStorage.setItem(RETURN_TO_HERO_SESSION_KEY, "true")}
-              className="button-primary [background:var(--orange)] [color:white] [box-shadow:0_8px_22px_#ff914d33]"
-            >
-              Send a parcel <ArrowRight size={18} />
-            </a>
-            <a
-              href="#services"
-              className="button-secondary [border:1px_solid_#e4dfd5] [background:#fffdf8]"
-            >
-              Explore services
-            </a>
-          </div>
-        </div>
-
-        <details className="absolute bottom-11 left-[7%] z-20 w-[min(360px,86vw)] rounded-2xl border border-white/40 bg-[#292923]/90 p-3 text-white shadow-xl backdrop-blur-md">
-          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold">
-            <SlidersHorizontal size={16} aria-hidden="true" />
-            Parcel controls
-          </summary>
-          <p className="mt-2 text-xs text-white/70">
-            Each parcel has independent rotation, scale, and position controls.
-          </p>
-          <div className="mt-3 max-h-[55svh] space-y-2 overflow-y-auto pr-1">
-            {PARCEL_CONTROL_TARGETS.map((target) => (
-              <details className="rounded-lg bg-white/10 px-2 py-1.5" key={target.id}>
-                <summary className="cursor-pointer py-1 text-xs font-semibold">
-                  {target.label}
-                </summary>
-                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
-                  {PARCEL_CONTROLS.map((control) => {
-                    const value = heroParcelSettings[target.id][control.key];
-                    const formattedValue =
-                      control.key === "scale"
-                        ? `${value.toFixed(2)}${control.suffix}`
-                        : `${value}${control.suffix}`;
-
-                    return (
-                      <label className="min-w-0 text-xs" key={control.key}>
-                        <span className="mb-1 flex justify-between gap-2">
-                          <span>{control.label}</span>
-                          <output>{formattedValue}</output>
-                        </span>
-                        <input
-                          aria-label={`${target.label} ${control.label}`}
-                          className="w-full accent-[#ff914d]"
-                          max={control.max}
-                          min={control.min}
-                          onChange={(event) => {
-                            const value = Number(event.currentTarget.value);
-                            setHeroParcelSettings((current) => ({
-                              ...current,
-                              [target.id]: {
-                                ...current[target.id],
-                                [control.key]: value,
-                              },
-                            }));
-                          }}
-                          step={control.step}
-                          type="range"
-                          value={value}
-                        />
-                      </label>
-                    );
-                  })}
-                </div>
-                <button
-                  className="mt-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold transition hover:bg-white/20"
-                  onClick={() =>
-                    setHeroParcelSettings((current) => ({
-                      ...current,
-                      [target.id]: INITIAL_HERO_PARCELS[target.id],
-                    }))
-                  }
-                  type="button"
-                >
-                  Reset {target.label.toLowerCase()}
-                </button>
-              </details>
-            ))}
-          </div>
-        </details>
-
-        {/* FLOATING PARCELS */}
-        <div
-          ref={floatingParcelFieldRef}
-          className="floating-boxes [position:absolute] [width:100%] [height:100%] [top:0] [left:0] [pointer-events:none] [z-index:6]"
-        >
-          <FloatingParcelField
-            parcels={[
-              {
-                anchorRef: floatingParcelAnchor0,
-                motion: "logo-tour",
-                motionSpeed: 0.2,
-                rotationXDegrees: heroParcelSettings.floating.rotationX,
-                rotationYDegrees: heroParcelSettings.floating.rotationY,
-                rotationZDegrees: heroParcelSettings.floating.rotationZ,
-              },
-              {
-                anchorRef: floatingParcelAnchor1,
-                motion: "bob",
-                rotationXDegrees: heroParcelSettings["float-b"].rotationX,
-                rotationYDegrees: heroParcelSettings["float-b"].rotationY,
-                rotationZDegrees: heroParcelSettings["float-b"].rotationZ,
-              },
-              {
-                anchorRef: floatingParcelAnchor2,
-                motion: "bob",
-                rotationXDegrees: heroParcelSettings["float-c"].rotationX,
-                rotationYDegrees: heroParcelSettings["float-c"].rotationY,
-                rotationZDegrees: heroParcelSettings["float-c"].rotationZ,
-              },
-              {
-                anchorRef: floatingParcelAnchor3,
-                motion: "bob",
-                rotationXDegrees: heroParcelSettings["float-d"].rotationX,
-                rotationYDegrees: heroParcelSettings["float-d"].rotationY,
-                rotationZDegrees: heroParcelSettings["float-d"].rotationZ,
-              },
-              {
-                anchorRef: floatingParcelAnchor4,
-                motion: "bob",
-                rotationXDegrees: heroParcelSettings["float-e"].rotationX,
-                rotationYDegrees: heroParcelSettings["float-e"].rotationY,
-                rotationZDegrees: heroParcelSettings["float-e"].rotationZ,
-              },
-            ]}
-          />
-          <div
-            className="float-box float-a [position:absolute] [width:96px] [height:96px] [overflow:visible] [z-index:1]"
-            ref={floatingParcelAnchor0}
-            style={getParcelPlacementStyle("floating", heroParcelSettings.floating)}
-            role="button"
-            tabIndex={0}
-            aria-label="Drag or use the arrow keys to move the floating parcel"
-            onPointerDown={handleFloatingParcelPointerDown}
-            onPointerMove={handleFloatingParcelPointerMove}
-            onPointerUp={handleFloatingParcelPointerUp}
-            onPointerCancel={handleFloatingParcelPointerUp}
-            onKeyDown={handleFloatingParcelKeyDown}
-          />
-          <div
-            className="decorative-parcel float-b"
-            ref={floatingParcelAnchor1}
-            style={getParcelPlacementStyle("float-b", heroParcelSettings["float-b"])}
-            aria-hidden="true"
-          />
-          <div
-            className="decorative-parcel float-c"
-            ref={floatingParcelAnchor2}
-            style={getParcelPlacementStyle("float-c", heroParcelSettings["float-c"])}
-            aria-hidden="true"
-          />
-          <div
-            className="decorative-parcel float-d"
-            ref={floatingParcelAnchor3}
-            style={getParcelPlacementStyle("float-d", heroParcelSettings["float-d"])}
-            aria-hidden="true"
-          />
-          <div
-            className="decorative-parcel float-e"
-            ref={floatingParcelAnchor4}
-            style={getParcelPlacementStyle("float-e", heroParcelSettings["float-e"])}
-            aria-hidden="true"
-          />
-        </div>
-
-        {/* HERO MAIN PARCEL (3D & PANNABLE) */}
-        <div
-          className="hero-box-container [position:absolute] [width:min(620px,_48vw,_82svh)] [height:min(620px,_58vw,_82svh)] [min-width:240px] [min-height:240px] [pointer-events:auto] [z-index:10] [user-select:none]"
-          style={getParcelPlacementStyle("main", heroParcelSettings.main)}
-        >
-          <div
-            className="hero-box-layout [width:100%] [height:100%] [display:flex] [flex-direction:column] [align-items:center] [justify-content:center]"
-            style={{ transform: `scale(${heroParcelSettings.main.scale})` }}
+    <div className="homepage">
+      <div ref={heroRef} className="hero-viewport">
+        {/* NAVIGATION */}
+        <nav className="navbar [height:82px] [padding:0_7%] [display:flex] [align-items:center] [justify-content:space-between] [background:var(--cream)] [position:relative] [z-index:50]">
+          <a
+            href="#"
+            className="logo [font-family:Fredoka,sans-serif] [font-size:37px] [font-weight:700] [letter-spacing:-2px]"
           >
-            <div className="hero-box-canvas-wrapper [width:100%] [height:90%] [pointer-events:auto] [user-select:none] [cursor:grab]">
-              <HeroParcel
-                interactive
-                motion="bob"
-                motionAmplitude={0.075}
-                motionSpeed={1.7}
-                quarterView
-                rotationXDegrees={heroParcelSettings.main.rotationX}
-                rotationYDegrees={heroParcelSettings.main.rotationY}
-                rotationZDegrees={heroParcelSettings.main.rotationZ}
-              />
-            </div>
-            <div className="hero-box-shadow [width:58%] [height:20px] [border-radius:50%] [background:radial-gradient(ellipse_at_center,_rgba(60,_25,_5,_0.28)_0%,_rgba(60,_25,_5,_0)_72%)] [margin-top:-12px] [opacity:0.35]" />
+            plop<span>.</span>
+          </a>
+
+          <div
+            id="primary-navigation"
+            className={`nav-links ${menuOpen ? "open" : ""}`}
+          >
+            <Link href="/shipping" onClick={() => setMenuOpen(false)}>
+              Send a package
+            </Link>
+            <a href="#tracking" onClick={() => setMenuOpen(false)}>
+              Track parcel
+            </a>
+            <a href="#about" onClick={() => setMenuOpen(false)}>
+              About us
+            </a>
           </div>
-        </div>
 
-        <div className="scroll-indicator [position:absolute] [bottom:14px] [left:50%] [transform:translateX(-50%)] [z-index:20] [display:flex] [flex-direction:column] [align-items:center] [gap:3px] [font-size:9px] [letter-spacing:2px] [color:#898477] [pointer-events:none]">
-          <span>SCROLL TO FOLLOW THE JOURNEY</span>
-          <span className="scroll-chevron" aria-hidden="true">
-            ⮟
-          </span>
-        </div>
-      </section>
+          <AccountControls variant="home" />
 
-      <section className="drop-panel" ref={dropPanelRef} aria-labelledby="drop-panel-heading">
-        <div className="drop-panel-inner">
-          <div className="drop-panel-copy">
-            <span className="drop-panel-eyebrow">A LITTLE MOMENT OF GRAVITY</span>
-            <h2 id="drop-panel-heading">
-              Good things
+          <button
+            className="mobile-menu [display:none]"
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label="Toggle navigation"
+            aria-expanded={menuOpen}
+            aria-controls="primary-navigation"
+          >
+            <Menu />
+          </button>
+        </nav>
+
+        {/* HERO */}
+        <section
+          className="hero-section [position:relative] [overflow:hidden] [background:var(--cream)] [isolation:isolate]"
+        >
+          <div
+            className="journey-background [position:absolute] [inset:0] [z-index:-1]"
+            style={{
+              background:
+                "radial-gradient(ellipse at 50% 45%, #fff 0%, transparent 65%), radial-gradient(ellipse at 85% 15%, #fce5cf 0%, transparent 35%)",
+            }}
+          />
+
+          <div className="hero-copy [position:absolute] [left:10%] [top:50%] [transform:translateY(-50%)] [z-index:5] [width:42%]">
+            <span className="eyebrow [display:inline-flex] [align-items:center] [gap:9px] [font-size:10px] [font-weight:800] [letter-spacing:2px] [color:#8c8679] [margin-bottom:23px]">
+              <span className="live-dot [width:7px] [height:7px] [background:#77b77c] [border-radius:50%] [box-shadow:0_0_0_5px_#77b77c22]" />{" "}
+              Plop your parcel, ANYWHERE!
+            </span>
+
+            <h1>
+              Your parcels
               <br />
-              land softly.
-            </h2>
+              have places <span>to be.</span>
+            </h1>
+
             <p>
-              One last little plop before the box opens and gets packed for its journey.
+              Send it. Track it. Plop it.
+              <br />
+              Deliveries made a little more delightful.
             </p>
-            <span className="drop-panel-hint" aria-live="polite">
-              {dropAnimationComplete ? "Packed and ready for the next step" : "Wait for the plop"}
+
+            <div className="hero-actions [display:flex] [gap:12px] [flex-wrap:wrap]">
+              <Link
+                href="/shipping"
+                className="button-primary [background:var(--orange)] [color:white] [box-shadow:0_8px_22px_#ff914d33]"
+              >
+                Send a parcel <ArrowRight size={18} />
+              </Link>
+              <a
+                href="#services"
+                className="button-secondary [border:1px_solid_#e4dfd5] [background:#fffdf8]"
+              >
+                Explore services
+              </a>
+            </div>
+          </div>
+
+          <FloatingParcelField active={heroActive} />
+
+          {/* MAIN PARCEL */}
+          <div
+            className="hero-box-container [position:absolute] [width:min(620px,_48vw,_82svh)] [height:min(620px,_58vw,_82svh)] [min-width:240px] [min-height:240px] [pointer-events:auto] [z-index:10] [user-select:none]"
+          >
+            <div
+              className="hero-box-layout [width:100%] [height:100%] [display:flex] [flex-direction:column] [align-items:center] [justify-content:center]"
+              style={{ transform: "scale(1.05)" }}
+            >
+              <div className="hero-box-canvas-wrapper [width:100%] [height:90%] [pointer-events:auto] [user-select:none] [cursor:grab]">
+                <HeroParcel active={heroActive} />
+              </div>
+              <div className="hero-box-shadow [width:58%] [height:20px] [border-radius:50%] [background:radial-gradient(ellipse_at_center,_rgba(60,_25,_5,_0.28)_0%,_rgba(60,_25,_5,_0)_72%)] [margin-top:-12px] [opacity:0.35]" />
+            </div>
+          </div>
+
+          <div className="scroll-indicator [position:absolute] [bottom:14px] [left:50%] [transform:translateX(-50%)] [z-index:20] [display:flex] [flex-direction:column] [align-items:center] [gap:3px] [font-size:11px] [letter-spacing:2px] [color:#71695e] [pointer-events:none]">
+            <span>SCROLL TO FOLLOW THE JOURNEY</span>
+            <span className="scroll-chevron" aria-hidden="true">
+              ⮟
             </span>
           </div>
-          <div className="drop-panel-stage">
-            <div className="drop-panel-ground" aria-hidden="true" />
-            <div className="drop-parcel" ref={dropParcelRef}>
-              <HeroParcel
-                interactive
-                dropStartRotation={BOX_ROTATIONS.bouncing}
-                dropElapsedRef={dropElapsedRef}
-                dropDelaySeconds={DROP_DELAY_SECONDS}
-                dropDurationSeconds={DROP_DURATION_SECONDS}
-                motion={dropAnimationComplete ? "still" : "drop"}
-                quarterView
-                rotationXDegrees={DROP_LANDING_ROTATION.x}
-                rotationYDegrees={DROP_LANDING_ROTATION.y}
-                rotationZDegrees={DROP_LANDING_ROTATION.z}
-              />
-            </div>
-            <ParcelIllustration className="drop-opening-parcel" withContents />
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
-      <section
-        className="packing-section story-section [position:relative] [overflow:hidden] [background:var(--cream)] [isolation:isolate]"
-        ref={packingRef}
-        aria-labelledby="packing-heading"
-      >
-        <div
-          className="journey-background [position:absolute] [inset:0] [z-index:-1]"
-          style={{
-            background:
-              "radial-gradient(ellipse at 50% 45%, #fff 0%, transparent 65%), radial-gradient(ellipse at 85% 15%, #fce5cf 0%, transparent 35%)",
-          }}
-        />
-        <div className="gather-copy scene-copy [position:absolute] [left:10%] [top:50%] [transform:translateY(-50%)] [z-index:5] [width:42%]">
-          <span className="eyebrow [display:inline-flex] [align-items:center] [gap:9px] [font-size:10px] [font-weight:800] [letter-spacing:2px] [color:#8c8679] [margin-bottom:23px]">
-            PACKING THE GOOD STUFF
-          </span>
-          <h2 id="packing-heading">A little care goes a long way.</h2>
-          <p>Everything tucked in and ready for a safe trip.</p>
-        </div>
-
-        <ParcelIllustration className="packaging-parcel" withContents />
-
-        <div className="seal-copy scene-copy [position:absolute] [left:10%] [top:50%] [transform:translateY(-50%)] [z-index:5] [width:42%]">
-          <span className="eyebrow [display:inline-flex] [align-items:center] [gap:9px] [font-size:10px] [font-weight:800] [letter-spacing:2px] [color:#8c8679] [margin-bottom:23px]">
-            PACKED WITH CARE
-          </span>
-          <h2>
-            All boxed up.
-            <br />
-            <span>Ready to go.</span>
-          </h2>
-          <p>Sealed, labelled and ready for an adventure.</p>
-        </div>
-      </section>
-
-      <section
-        className="truck-section story-section [position:relative] [overflow:hidden] [background:#f9edda] [isolation:isolate]"
-        ref={truckRef}
-        aria-labelledby="truck-heading"
-      >
-        <div className="truck-scene [position:absolute] [inset:0] [opacity:0] [overflow:hidden] [background:#f9edda]">
-          <div className="road [position:absolute] [bottom:16%] [width:100%] [height:95px] [background:#d9d0c2] [border-top:7px_solid_#c4b9a9]" />
-          <div className="road-line [position:absolute] [bottom:calc(16%_+_42px)] [width:100%] [border-top:4px_dashed_#fff9ef]" />
-          <div className="delivery-truck [position:absolute] [bottom:calc(16%_+_75px)] [left:15%] [width:300px] [height:125px] [transform:translateX(-650px)]">
-            <div className="truck-box [position:absolute] [left:0] [bottom:0] [width:190px] [height:115px] [background:#ff914d] [border:3px_solid_#e67c39] [border-radius:8px_8px_2px_2px] [display:grid] [place-items:center] [color:white] [font-family:Fredoka] [font-size:34px]">
-              <span>PLOP.</span>
-            </div>
-            <div className="truck-cabin [position:absolute] [width:105px] [height:80px] [bottom:0] [right:0] [background:#e9a36f] [border-radius:20px_20px_3px_3px] [border:3px_solid_#d18a58]">
-              <div className="truck-window [position:absolute] [top:10px] [right:9px] [width:58px] [height:35px] [border-radius:10px_10px_3px_3px] [background:#b7e1f5]" />
-            </div>
-            <div className="wheel wheel-one [position:absolute] [bottom:-17px] [width:40px] [height:40px] [background:#34332e] [border:7px_solid_#79766c] [border-radius:50%] [left:25px]" />
-            <div className="wheel wheel-two [position:absolute] [bottom:-17px] [width:40px] [height:40px] [background:#34332e] [border:7px_solid_#79766c] [border-radius:50%] [right:20px]" />
-          </div>
-        </div>
-
-        <div className="truck-copy scene-copy [position:absolute] [left:10%] [top:50%] [transform:translateY(-50%)] [z-index:5] [width:42%]">
-          <span className="eyebrow [display:inline-flex] [align-items:center] [gap:9px] [font-size:10px] [font-weight:800] [letter-spacing:2px] [color:#8c8679] [margin-bottom:23px]">
-            ON THE ROAD
-          </span>
-          <h2 id="truck-heading">
-            Off we <span>go!</span>
-          </h2>
-          <p>Your parcel is hitting the road.</p>
-        </div>
-      </section>
+      <ParcelOpening />
 
       <DeliveryJourney />
 
@@ -1073,15 +351,12 @@ export default function Home() {
         * {
           box-sizing: border-box;
         }
-        html {
-          scroll-behavior: smooth;
-        }
         body {
           margin: 0;
           background: var(--cream);
           color: var(--dark);
           font-family: "DM Sans", sans-serif;
-          overflow-x: hidden;
+          overflow-x: clip;
         }
         .homepage {
           background: var(--dark);
@@ -1104,79 +379,28 @@ export default function Home() {
         .logo span {
           color: var(--orange);
         }
-        .hero-section,
-        .packing-section {
-          --floating-parcel-top: 3%;
-          --floating-parcel-left: 5%;
-          --floating-parcel-b-top: 8%;
-          --floating-parcel-b-left: 46%;
-          --floating-parcel-c-top: 68%;
-          --floating-parcel-c-left: 3%;
-          --floating-parcel-d-top: 73%;
-          --floating-parcel-d-left: 56%;
-          --floating-parcel-e-top: 12%;
-          --floating-parcel-e-right: 8%;
-          --hero-parcel-top: 18%;
-          --hero-parcel-right: clamp(24px, 6vw, 90px);
+        .hero-viewport {
+          height: 100vh;
+          height: 100svh;
         }
         .hero-section {
           height: calc(100vh - 82px);
-          height: clamp(480px, calc(100svh - 82px), 860px);
+          height: calc(100svh - 82px);
         }
-        .story-section {
-          height: min(100vh, 900px);
-          height: min(100svh, 900px);
-          min-height: 620px;
-        }
-        .float-a {
-          top: var(--floating-parcel-top);
-          left: var(--floating-parcel-left);
-          pointer-events: auto;
-          touch-action: none;
-          cursor: grab;
-        }
-        .float-a:active {
-          cursor: grabbing;
-        }
-        .decorative-parcel {
-          position: absolute;
-          z-index: 1;
-          pointer-events: none;
-        }
-        .float-b {
-          top: var(--floating-parcel-b-top);
-          left: var(--floating-parcel-b-left);
-          width: 88px;
-          height: 88px;
-        }
-        .float-c {
-          top: var(--floating-parcel-c-top);
-          left: var(--floating-parcel-c-left);
-          width: 68px;
-          height: 68px;
-        }
-        .float-d {
-          top: var(--floating-parcel-d-top);
-          left: var(--floating-parcel-d-left);
-          width: 78px;
-          height: 78px;
-        }
-        .float-e {
-          top: var(--floating-parcel-e-top);
-          right: var(--floating-parcel-e-right);
-          width: 60px;
-          height: 60px;
+        .hero-box-canvas-wrapper > div,
+        .hero-box-canvas-wrapper canvas {
+          touch-action: pan-y pinch-zoom !important;
         }
         .hero-box-container {
-          top: var(--hero-parcel-top);
-          right: var(--hero-parcel-right);
+          top: 8%;
+          right: 5%;
         }
         .nav-links {
           display: flex;
           align-items: center;
           gap: 32px;
           color: var(--muted);
-          font-size: 13px;
+          font-size: 15px;
           font-weight: 600;
         }
         .nav-links a:hover {
@@ -1201,7 +425,7 @@ export default function Home() {
           padding: 13px 20px;
           border: 1.5px solid transparent;
           border-radius: 30px;
-          font-size: 13px;
+          font-size: 15px;
           font-weight: 700;
           white-space: nowrap;
           transition:
@@ -1220,7 +444,6 @@ export default function Home() {
           background: #171717;
         }
         .hero-copy h1,
-        .scene-copy h2,
         .section-heading h2,
         .tracking-content h2 {
           font-family: "Fredoka", sans-serif;
@@ -1230,14 +453,8 @@ export default function Home() {
           font-size: clamp(46px, 6vw, 82px);
           margin: 0 0 22px;
         }
-        .hero-copy h1 span,
-        .scene-copy h2 span {
+        .hero-copy h1 span {
           color: var(--orange);
-        }
-        .scene-copy p {
-          color: var(--muted);
-          line-height: 1.8;
-          font-size: 15px;
         }
         .hero-copy p {
           color: var(--muted);
@@ -1253,243 +470,15 @@ export default function Home() {
           gap: 12px;
           padding: 16px 23px;
           border-radius: 30px;
-          font-size: 13px;
+          font-size: 15px;
           font-weight: 700;
           transition: 0.2s;
         }
         .button-primary:hover {
           transform: translateY(-3px);
         }
-        .float-a canvas {
-          pointer-events: none;
-        }
         .hero-box-canvas-wrapper:active {
           cursor: grabbing;
-        }
-        .drop-panel {
-          height: min(100vh, 900px);
-          height: min(100svh, 900px);
-          min-height: 620px;
-          position: relative;
-          overflow: hidden;
-          color: var(--cream);
-          background:
-            radial-gradient(ellipse at 76% 48%, #51463b 0%, transparent 42%),
-            var(--dark);
-          isolation: isolate;
-        }
-        .drop-panel-inner {
-          width: min(1440px, 100%);
-          height: 100%;
-          margin: 0 auto;
-          padding: 48px 9%;
-          display: grid;
-          grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-          align-items: center;
-        }
-        .drop-panel-copy {
-          position: relative;
-          z-index: 2;
-          max-width: 470px;
-          opacity: 0;
-          transform: translateY(28px);
-        }
-        .drop-panel-eyebrow {
-          color: #ffc49b;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 2px;
-        }
-        .drop-panel-copy h2 {
-          margin: 16px 0 20px;
-          color: var(--cream);
-          font-family: "Fredoka", sans-serif;
-          font-size: clamp(48px, 6vw, 78px);
-          font-weight: 600;
-          letter-spacing: -2px;
-          line-height: 1.04;
-        }
-        .drop-panel-copy p {
-          max-width: 390px;
-          color: #d5d0c8;
-          font-size: 15px;
-          line-height: 1.8;
-        }
-        .drop-panel-hint {
-          display: inline-block;
-          margin-top: 20px;
-          color: #ffc49b;
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: 0.6px;
-        }
-        .drop-panel-stage {
-          position: relative;
-          display: grid;
-          height: 100%;
-          min-height: 0;
-          place-items: center;
-        }
-        .drop-panel-ground {
-          position: absolute;
-          bottom: 14%;
-          width: 78%;
-          height: 44px;
-          border: 1px solid #ffbd8b55;
-          border-radius: 50% 50% 12px 12px / 60% 60% 12px 12px;
-          background:
-            radial-gradient(ellipse at 50% 0%, #ff914d66 0%, #ff914d00 72%),
-            linear-gradient(180deg, #59483c 0%, #332c26 100%);
-          box-shadow: 0 16px 30px #00000035;
-        }
-        .drop-parcel {
-          position: absolute;
-          z-index: 1;
-          width: min(460px, 40vw, 62svh);
-          height: min(460px, 40vw, 62svh);
-          bottom: calc(14% + 44px - 150px);
-          left: 0;
-          right: 0;
-          margin-inline: auto;
-          filter: drop-shadow(0 28px 20px #00000042);
-          will-change: transform, opacity;
-        }
-        .parcel-illustration {
-          position: absolute;
-          width: 210px;
-          height: 190px;
-          transform-style: preserve-3d;
-          filter: drop-shadow(0 25px 20px #6b462833);
-        }
-        .drop-opening-parcel {
-          z-index: 3;
-          bottom: calc(14% + 44px);
-          left: 0;
-          right: 0;
-          margin-inline: auto;
-          opacity: 0;
-          will-change: transform, opacity;
-        }
-        .packaging-parcel {
-          z-index: 3;
-          top: 48%;
-          left: 65%;
-          margin-top: -95px;
-          margin-left: -105px;
-          opacity: 0;
-          transform: scale(0.2) rotate(-15deg);
-          will-change: transform, opacity;
-        }
-        .parcel-flap {
-          position: absolute;
-          z-index: 2;
-          border: 2px solid #b98556;
-          background: #e1b17f;
-          transform-origin: bottom;
-          backface-visibility: hidden;
-        }
-        .flap-left,
-        .flap-right {
-          top: -30%;
-          width: 50%;
-          height: 35%;
-          transform: rotateX(90deg);
-        }
-        .flap-left {
-          left: 0;
-        }
-        .flap-right {
-          right: 0;
-        }
-        .flap-back {
-          top: -22%;
-          left: 0;
-          width: 100%;
-          height: 35%;
-        }
-        .parcel-face {
-          position: absolute;
-          inset: 0;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border: 2px solid #ad794e;
-          background: #c9915e;
-        }
-        .parcel-contents {
-          position: absolute;
-          inset: 0;
-          z-index: 1;
-        }
-        .parcel-fill-item {
-          position: absolute;
-          bottom: 24px;
-          width: 22px;
-          height: 17px;
-          border: 1px solid #95633f;
-          border-radius: 3px;
-          opacity: 0;
-          transform: translateY(-38px) scale(0.55);
-          box-shadow: inset 0 3px 0 #ffffff66;
-        }
-        .fill-item-one {
-          left: 28%;
-          background: #e8c996;
-        }
-        .fill-item-two {
-          left: 43%;
-          background: #a9c2a0;
-        }
-        .fill-item-three {
-          left: 58%;
-          background: #edac77;
-        }
-        .tape-strip {
-          position: absolute;
-          z-index: 2;
-          left: 42%;
-          width: 38px;
-          height: 100%;
-          background: var(--orange);
-          transform: scaleX(0);
-          transform-origin: left;
-        }
-        .shipping-label {
-          position: absolute;
-          z-index: 3;
-          display: flex;
-          width: 95px;
-          height: 78px;
-          flex-direction: column;
-          gap: 5px;
-          padding: 9px;
-          background: #fff9e9;
-          color: #39332c;
-          font-size: 8px;
-          transform: scale(0);
-        }
-        .barcode {
-          font-size: 13px;
-          letter-spacing: 2px;
-        }
-        .parcel-mark {
-          position: absolute;
-          bottom: 13px;
-          left: 12px;
-          color: #f9e5ca;
-          font-size: 8px;
-          letter-spacing: 1px;
-        }
-        .gather-copy,
-        .seal-copy,
-        .truck-copy {
-          opacity: 0;
-          transform: translateY(50px);
-          pointer-events: none;
-        }
-        .shipping-label strong {
-          font-family: "Fredoka";
-          font-size: 17px;
         }
         .scroll-chevron {
           color: var(--orange);
@@ -1518,7 +507,7 @@ export default function Home() {
           display: flex;
           align-items: center;
           gap: 7px;
-          font-size: 12px;
+          font-size: 15px;
           font-weight: 800;
           margin-top: auto;
         }
@@ -1538,7 +527,7 @@ export default function Home() {
           border: none;
           outline: none;
           color: var(--dark);
-          font-size: 13px;
+          font-size: 15px;
           background: transparent;
         }
         .tracking-form button {
@@ -1550,7 +539,7 @@ export default function Home() {
           display: flex;
           align-items: center;
           gap: 8px;
-          font-size: 12px;
+          font-size: 15px;
           font-weight: 700;
           white-space: nowrap;
         }
@@ -1623,22 +612,30 @@ export default function Home() {
           .nav-links.open {
             display: flex;
           }
+          .hero-viewport {
+            height: auto;
+          }
           .hero-section {
-            height: calc(100vh - 70px);
-            height: clamp(480px, calc(100svh - 70px), 860px);
+            display: grid;
+            grid-template-rows: auto 1fr;
+            height: auto;
+            min-height: calc(100svh - 70px);
+            padding: clamp(58px, 9svh, 94px) 7% 60px;
           }
-          .scene-copy {
-            left: 7%;
-            width: 86%;
-            top: 29%;
+          .hero-copy, .hero-box-container {
+            position: relative;
+            inset: auto;
+            transform: none;
+            width: 100%;
           }
-          .hero-copy {
-            top: 34%;
+          .hero-copy .eyebrow {
+            margin-bottom: 16px;
           }
           .hero-copy h1 {
-            font-size: clamp(43px, 12vw, 65px);
+            font-size: clamp(36px, min(11.5vw, 8svh), 62px);
           }
           .hero-copy p {
+            margin-bottom: 20px;
             font-size: 13px;
           }
           .hero-actions {
@@ -1646,85 +643,16 @@ export default function Home() {
           }
           .button-primary,
           .button-secondary {
-            padding: 14px 17px;
-            font-size: 11px;
-          }
-          .float-a {
-            right: auto;
-            width: 72px;
-            height: 72px;
-          }
-          .hero-section,
-          .packing-section {
-            --floating-parcel-top: 3%;
-            --floating-parcel-left: 3%;
-            --floating-parcel-b-top: 5%;
-            --floating-parcel-b-left: 70%;
-            --floating-parcel-c-top: 73%;
-            --floating-parcel-c-left: 3%;
-            --floating-parcel-d-top: 82%;
-            --floating-parcel-d-left: 58%;
-            --floating-parcel-e-top: 19%;
-            --floating-parcel-e-right: 8%;
-            --hero-parcel-top: 58%;
-            --hero-parcel-right: 5%;
+            padding: 14px clamp(10px, 3.2vw, 17px);
+            gap: 6px;
+            font-size: 14px;
           }
           .hero-box-container {
-            width: min(230px, 60vw);
-            height: min(230px, 60vw);
+            place-self: center end;
+            width: min(250px, 58vw, 30svh);
+            height: min(250px, 58vw, 30svh);
             min-width: 0;
             min-height: 0;
-          }
-          .drop-panel-inner {
-            grid-template-columns: minmax(0, 1fr);
-            grid-template-rows: auto minmax(0, 1fr);
-            padding: 5vh 7% 3vh;
-          }
-          .drop-panel-copy h2 {
-            margin: 10px 0 12px;
-            font-size: clamp(40px, 10vw, 58px);
-          }
-          .drop-panel-copy p {
-            max-width: 540px;
-            margin: 0;
-            font-size: 13px;
-            line-height: 1.55;
-          }
-          .drop-panel-hint {
-            margin-top: 10px;
-          }
-          .drop-parcel {
-            width: min(290px, 68vw, 42svh);
-            height: min(290px, 68vw, 42svh);
-            bottom: calc(12% + 32px - 90px);
-          }
-          .drop-panel-ground {
-            bottom: 12%;
-            width: 82%;
-            height: 32px;
-          }
-          .drop-opening-parcel {
-            width: 180px;
-            height: 162px;
-            bottom: calc(12% + 32px);
-          }
-          .packaging-parcel {
-            top: 65%;
-            left: 50%;
-            width: 180px;
-            height: 162px;
-            margin-top: -81px;
-            margin-left: -90px;
-          }
-          .truck-copy,
-          .gather-copy,
-          .seal-copy {
-            top: 20%;
-          }
-          .delivery-truck {
-            left: 5%;
-            transform: translateX(-500px) scale(0.8);
-            transform-origin: bottom left;
           }
           .section-pad {
             padding: 80px 6%;
@@ -1762,7 +690,7 @@ export default function Home() {
             flex-wrap: wrap;
           }
           .scroll-indicator {
-            font-size: 8px;
+            font-size: 10px;
           }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -1774,6 +702,6 @@ export default function Home() {
           }
         }
       `}</style>
-    </main>
+    </div>
   );
 }
